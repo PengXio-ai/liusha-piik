@@ -1,0 +1,9 @@
+{
+  "name": "libpiikhost.so",
+  "version": "1.0.0",
+  "description": "Piik HarmonyOS native module",
+  "main": "",
+  "author": "",
+  "license": "MIT",
+  "types": "./index.d.ts"
+}

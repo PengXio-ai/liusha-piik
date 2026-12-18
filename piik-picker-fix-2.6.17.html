@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Piik 2.6.17 · 系统选择器根因与修复</title>
+<style>
+  :root{
+    --paper:#fbfbf9; --card:#ffffff; --line:#e4e4de; --ink:#1c1c1a;
+    --muted:#6b6b64; --faint:#8f8f87; --accent:#2f5d50; --danger:#a8342a;
+    --warn:#8a6a1f; --ok:#2f6b3f; --code:#f2f2ee;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--paper);color:var(--ink);
+    font:15px/1.65 -apple-system,"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif;}
+  .wrap{max-width:920px;margin:0 auto;padding:44px 24px 72px}
+  header{border-bottom:2px solid var(--ink);padding-bottom:18px;margin-bottom:32px}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+  h1{font-size:27px;line-height:1.3;margin:10px 0 8px;font-weight:650;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:14px;margin:0}
+  h2{font-size:16px;margin:38px 0 12px;font-weight:650;letter-spacing:.01em;
+     border-left:3px solid var(--accent);padding-left:10px}
+  p{margin:10px 0}
+  code{background:var(--code);padding:1px 5px;border-radius:3px;font-size:13px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  pre{background:var(--code);border:1px solid var(--line);border-radius:6px;
+    padding:14px 16px;overflow:auto;font-size:12.5px;line-height:1.6;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  table{width:100%;border-collapse:collapse;font-size:13.5px;margin:12px 0;background:var(--card)}
+  th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#f5f5f1;font-weight:600;font-size:12.5px;color:var(--muted);
+    letter-spacing:.03em;white-space:nowrap}
+  tr:last-child td{border-bottom:none}
+  td.num{width:26px;color:var(--faint);font-variant-numeric:tabular-nums}
+  .lead{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--danger);
+    border-radius:0 6px 6px 0;padding:14px 18px;margin:18px 0;font-size:14.5px}
+  .chain{display:flex;flex-direction:column;gap:10px;margin:16px 0}
+  .node{background:var(--card);border:1px solid var(--line);border-radius:6px;
+    padding:12px 16px;font-size:13.5px}
+  .node b{font-weight:650}
+  .node .tag{display:inline-block;font-size:11px;letter-spacing:.05em;padding:1px 7px;
+    border-radius:99px;border:1px solid var(--line);color:var(--muted);margin-left:8px;
+    vertical-align:1px}
+  .arrow{color:var(--faint);font-size:12px;padding-left:16px;letter-spacing:.06em}
+  .hit{border-left:3px solid var(--danger)}
+  .pass{border-left:3px solid var(--ok)}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:680px){.grid{grid-template-columns:1fr}}
+  .k{font-size:12px;color:var(--faint);letter-spacing:.05em;margin-bottom:3px}
+  .v{font-size:14px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+  .foot{margin-top:44px;padding-top:16px;border-top:1px solid var(--line);
+    font-size:12.5px;color:var(--faint)}
+  .badge{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;
+    background:#eef3ef;color:var(--ok);border:1px solid #d6e3d9}
+  .badge.warn{background:#fbf6e8;color:var(--warn);border-color:#ebdfbe}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">Piik · HarmonyOS · 2.6.17</div>
+  <h1>系统选择器不弹出：从系统源码定因，六处修复</h1>
+  <p class="sub">前三轮都在调「我们怎么调 API」。本轮反向：先读系统侧判定逻辑，再回头看自己的调用顺序。</p>
+</header>
+
+<div class="lead">
+  <b>结论：</b>picker 弹不弹由录屏服务一个函数决定，前提是<b>策略真的挂上了</b>；
+  而我们的策略挂载结果被自己的兜底逻辑和一条状态改写掩盖了，所以三轮都显示「成功」而实际未生效。
+  同时，STARTED 之后立刻连发 <code>PresentPicker</code> 会把系统刚弹出的窗顶掉——这本身就是「不弹」。
+</div>
+
+<h2>一、系统侧的真实判定链</h2>
+
+<div class="chain">
+  <div class="node"><b>StartScreenCapture</b> → <span class="mono">StartScreenCaptureInner</span><span class="tag">captureState = POPUP</span></div>
+  <div class="arrow">↓ 需要用户授权时</div>
+  <div class="node hit"><b>StartAuthWindow()</b><br>
+    <span class="mono">if (IsPickerPopUp()) return StartPicker();</span> ← 弹列表<br>
+    <span class="mono">else StartPrivacyWindow(...);</span> ← 只弹「允许/拒绝」</div>
+  <div class="arrow">↓ 关键分支</div>
+  <div class="node hit"><b>IsPickerPopUp()</b><br>
+    <span class="mono">strategy.pickerPopUp == ENABLE → true</span><br>
+    <span class="mono">否则 → !isRegionCapture_ &amp;&amp; isPickerModePopUp_</span></div>
+  <div class="arrow">↓ 而 isPickerModePopUp_ 只在 InitVideoCap 里被置位</div>
+  <div class="node"><span class="mono">CAPTURE_SPECIFIED_SCREEN / SPECIFIED_WINDOW → true</span><br>
+    <span class="mono">CAPTURE_HOME_SCREEN → false（恒）</span></div>
+  <div class="arrow">↓ 运行中主动弹（换源）</div>
+  <div class="node pass"><b>PresentPicker()</b><span class="tag">要求 CAP_RUNNING</span><br>
+    语义是「再弹一次换源」，不是首次弹出</div>
+</div>
+
+<p>三个直接推论：<b>①</b> 策略挂上，启动阶段就弹；<b>②</b> 策略没挂上，整屏模式永不弹；
+<b>③</b> 运行中重复请求会打断已经弹出的窗。</p>
+
+<h2>二、确认的六处缺陷</h2>
+
+<table>
+  <tr><th></th><th>缺陷</th><th>后果</th></tr>
+  <tr><td class="num">1</td>
+      <td>策略在 Init 前后各挂一次，判定写<br><code>afterInit == 1 ? 1 : beforeInit</code></td>
+      <td>Init 前那次落在不存在的会话上；Init 后失败也被前一次「成功」掩盖 → <code>strat=ok</code> 而实际未挂上</td></tr>
+  <tr><td class="num">2</td>
+      <td>STARTED 回调里写 <code>SetStrategy("awaiting-ui")</code></td>
+      <td>覆盖唯一能说明原因的 arming 结果，真因永远不可见</td></tr>
+  <tr><td class="num">3</td>
+      <td><code>if (!wantPicker.exchange(true) &amp;&amp; attempts &gt;= ceiling)</code></td>
+      <td>条件写反：自动路径已置 true，<code>!true</code> 恒假 → 12 次后手动按钮永远 GiveUp</td></tr>
+  <tr><td class="num">4</td>
+      <td>STARTED 后每 200ms 连发 <code>PresentPicker</code></td>
+      <td>系统启动时已弹的窗被反复顶掉/重建，表现就是「不弹」</td></tr>
+  <tr><td class="num">5</td>
+      <td><code>captureMode</code> 恒为 <code>OH_CAPTURE_HOME_SCREEN</code></td>
+      <td>策略一旦没挂上，默认分支直接判定「无可选源」，永不弹</td></tr>
+  <tr><td class="num">6</td>
+      <td>待选期间丢帧上限 20s</td>
+      <td><code>PresentPicker</code> 返回 0 只代表请求已转交系统 UI；窗没出现也连丢 20 秒帧，看着像流死了</td></tr>
+</table>
+
+<h2>三、修法</h2>
+
+<pre>策略挂载：Create → 注册回调 → Init → [挂策略] → Start   // 只剩一个时机
+结果编码：armed(popup:mode:apply)                          // 三码，哪步拒绝一眼可见
+自动请求：STARTED + 2.5s 宽限期之后才允许（kPickerAutoGraceMs）
+采集模式：要选择器 → SPECIFIED_SCREEN（默认屏预选）；关掉 → HOME_SCREEN（保持已验证路径）
+待选丢帧：20s → 8s
+手动重试：ShouldResetPickerBudget(attempt, ceiling) —— 有离线测试</pre>
+
+<div class="grid">
+  <div class="node pass"><div class="k">为什么宽限期能同时解决两件事</div>
+    <div class="v">系统自动弹的窗，用户回答发生在 STARTED <b>之前</b>。<br>
+    所以「到了 STARTED 意图还在」本身就说明系统没弹——此时才手动请求，
+    既不打扰已弹出的窗，也不放弃兜底。</div></div>
+  <div class="node"><div class="k">为什么改 captureMode 是冗余保险</div>
+    <div class="v">即使策略因平台原因没挂上，<code>SPECIFIED_SCREEN</code> 也会让
+    <code>isPickerModePopUp_</code> 为 true，默认分支仍可弹。<br>
+    关掉选择器时不动这条路径，避免把已验证的整屏共享改坏。</div></div>
+</div>
+
+<h2>四、下次怎么读状态</h2>
+
+<table>
+  <tr><th>cap= 里的 strat</th><th>含义</th><th>下一步</th></tr>
+  <tr><td class="mono">armed(0:0:0)</td><td>三步全过，共享开始时系统应弹列表</td><td>若仍不弹 → 系统 UI 侧问题</td></tr>
+  <tr><td class="mono">popup-refused(9:…)</td><td>无 picker 能力</td><td>只能整屏，属机型限制</td></tr>
+  <tr><td class="mono">apply-refused(0:2:2)</td><td>挂载被拒，括号内为原始码</td><td>按码定位：2 权限 / 3 参数 / 8 时机</td></tr>
+  <tr><td class="mono">not-armed</td><td>未请求，或挂载失败</td><td>看前一段 strat 是否被覆盖</td></tr>
+  <tr><td class="mono">no-callback</td><td>选择回调未注册（优先级最高）</td><td>弹了也收不到结果</td></tr>
+</table>
+
+<h2>五、产物校验</h2>
+
+<div class="grid">
+  <div class="node"><div class="k">HAP</div>
+    <div class="v mono">dist/piik-harmony-2.6.17-signed.hap<br>2.6.17 (2006017) · 51,901,969 B</div></div>
+  <div class="node"><div class="k">sha256</div>
+    <div class="v mono" style="word-break:break-all;font-size:12px">7d889c12f8016d6b99ddb46c323d917f<br>bb5d727c853f90aa5519922cf7725</div></div>
+  <div class="node"><div class="k">so 内标记</div>
+    <div class="v">not-armed / apply-refused / wrong-moment / popup-refused /
+    create-failed / no-callback / <span class="mono">(%d:%d:%d)</span> 全部存在</div></div>
+  <div class="node"><div class="k">离线测试</div>
+    <div class="v">preview_math / picker_policy / capture_plan 三组全通过，
+    新增 <span class="mono">ShouldResetPickerBudget</span> 四例</div></div>
+</div>
+
+<p style="margin-top:22px">
+  <span class="badge">BUILD AND VERIFICATION PASSED</span>
+  <span class="badge warn">真机第 3 层验证仍缺：hdc / bm install / hilog / snapshot_display 在本沙箱全部被拦</span>
+</p>
+
+<div class="foot">
+  Piik HarmonyOS · 屏幕共享 picker 修复 · 2026-11-17 ·
+  依据：multimedia_player_framework screen_capture_server.cpp 与本地 SDK 头文件
+</div>
+
+</div>
+</body>
+</html>

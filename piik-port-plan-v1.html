@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piik × HarmonyOS 完整移植 · 阶段 1 方案（待确认）</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#14181f; --ink-2:#3d4655; --ink-3:#6b7684;
+    --line:#e3e7ee; --line-2:#cfd6e2;
+    --brand:#1f5fd0; --brand-soft:#eaf1fe;
+    --ok:#0e7c4a; --ok-soft:#e6f5ee;
+    --warn:#a86200; --warn-soft:#fdf1df;
+    --bad:#b32d2d; --bad-soft:#fceceb;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.72 -apple-system,"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 28px 96px}
+  header.hero{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:30px 32px;margin-bottom:26px}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);font-weight:700}
+  h1{font-size:27px;line-height:1.3;margin:10px 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--ink-3);font-size:13.5px;margin:0}
+  .tags{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+  .tag{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--brand-soft);color:var(--brand);border:1px solid #d3e2fb}
+  h2{font-size:19px;margin:44px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  h3{font-size:15.5px;margin:26px 0 8px}
+  h4{font-size:14px;margin:18px 0 6px;color:var(--ink-2)}
+  p{margin:9px 0}
+  ul,ol{margin:8px 0 8px;padding-left:22px}
+  li{margin:4px 0}
+  code{font-family:var(--mono);font-size:12.5px;background:#f1f3f7;border:1px solid var(--line);
+    padding:1px 5px;border-radius:4px;color:#243043;word-break:break-word}
+  pre{background:#12161d;color:#dfe6ef;padding:14px 16px;border-radius:10px;overflow:auto;
+    font-family:var(--mono);font-size:12.5px;line-height:1.62;margin:12px 0}
+  pre code{background:none;border:none;color:inherit;padding:0}
+  .cmt{color:#7c8b9f}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;background:var(--panel)}
+  th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+  th{background:#f3f5f9;font-weight:600;font-size:12.5px;color:var(--ink-2)}
+  tbody tr:nth-child(even){background:#fbfcfe}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:16px 0}
+  .callout{border-left:3px solid var(--brand);background:var(--brand-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .callout.ok{border-color:var(--ok);background:var(--ok-soft)}
+  .callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+  .callout.bad{border-color:var(--bad);background:var(--bad-soft)}
+  .callout p:first-child{margin-top:0}.callout p:last-child{margin-bottom:0}
+  .pill{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+  .p-ok{background:var(--ok-soft);color:var(--ok);border:1px solid #bfe6d3}
+  .p-no{background:var(--bad-soft);color:var(--bad);border:1px solid #f3cdcb}
+  .p-mid{background:var(--warn-soft);color:var(--warn);border:1px solid #f0dcb8}
+  .p-low{background:#eef1f6;color:var(--ink-3);border:1px solid var(--line-2)}
+  .kv{display:grid;grid-template-columns:200px 1fr;gap:2px 16px;font-size:13.5px}
+  .kv dt{color:var(--ink-3)}
+  .kv dd{margin:0;font-family:var(--mono);font-size:12.5px;word-break:break-all}
+  .decide{background:var(--panel);border:1px solid var(--line-2);border-radius:12px;padding:18px 20px;margin:14px 0}
+  .decide h3{margin:0 0 4px;font-size:15px}
+  .decide .q{color:var(--ink-3);font-size:13px;margin:0 0 10px}
+  .opt{border:1px solid var(--line);border-radius:9px;padding:10px 13px;margin:8px 0;background:#fbfcfe}
+  .opt b{font-size:13.5px}
+  .opt p{margin:4px 0 0;font-size:13px;color:var(--ink-2)}
+  .opt.rec{border-color:#bcd4fa;background:var(--brand-soft)}
+  footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);color:var(--ink-3);font-size:12.5px}
+  @media(max-width:720px){.kv{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker">Piik × HarmonyOS NEXT · 阶段 1 · 方案先行</div>
+  <h1>完整移植方案：不改 piik 源码，用「原生采集 + 页面注入」接管共享源</h1>
+  <p class="sub">机型：鸿蒙电脑（Tablet / OpenHarmony 7.0，3120×2080）　·　ArkWeb Chromium 144.0.0.0　·　SDK API 26　·　2026-11-14</p>
+  <div class="tags">
+    <span class="tag">上游已拉到本地核验</span>
+    <span class="tag">piik 自身支持到 Level 5.2 / 25350 MB</span>
+    <span class="tag">1080p 只是 UI 预设，不是引擎上限</span>
+    <span class="tag">javaScriptOnDocumentStart 可用</span>
+    <span class="tag">待拍板 3 项</span>
+  </div>
+</header>
+
+<h2>1. 本轮结论</h2>
+<div class="panel">
+  <p><strong>上一轮遗留的最大疑问已经消解，而且结论比预期好。</strong>piik 的清晰度「最高 1080p」是 <code>QUALITY_PROFILES</code> 里只写了三档预设造成的<em>产品层限制</em>，引擎层远不止于此：<code>VIDEO_CAPTURE_LIMITS</code> 的上限是 <code>maxVideoPixels = 36864×16×16 = 9,437,184</code>、<code>maxVideoMacroblocksPerSecond = 2,073,600</code>，注释明确写着<em>「H.264 Level 5.2 bounds frame area, processing rate and bitrate independently」</em>。我们的目标 3120×2080 = 6,489,600 px / 25,350 MB，<strong>两项都在上限之内</strong>，<code>captureFramerateCeiling()</code> 算出该分辨率允许 81 fps。</p>
+  <p><strong>因此不需要自研 WebRTC，也不需要重写传输层。</strong>真正的工程缺口只有一个：<em>让 piik 前端的 <code>getDisplayMedia</code> 拿到我们原生采集的画面</em>。ArkWeb 的 <code>javaScriptOnDocumentStart</code>（API 11 起）能在页面任何 JS 执行之前注入脚本，这正好是替换 <code>navigator.mediaDevices.getDisplayMedia</code> 的挂载点。</p>
+  <p><strong>一个必须纠正的既有认知</strong>：上一轮报告里把「WebCodecs 4K@44fps」当作 4K 共享已经成立的证据，这是<em>不成立的</em>。WebCodecs 编码器属于我们自己的代码路径，而真实发送路径上做编码的是 Chromium 的 WebRTC 编码器——两者不是同一个编码器，Level/档次/帧率都可能不同。这是 V1.1 首日必须验证的唯一硬门槛。</p>
+</div>
+
+<h2>2. 上游事实基线（本轮新取证）</h2>
+<p>已通过 GitHub API 拉取 <code>TNTcraftHIM/Piik@main</code> 的文件树（1,187 个 blob）与关键源文件到本地，以下均为<strong>读代码得到的结论</strong>，不是推测。</p>
+
+<table>
+  <thead><tr><th style="width:210px">事实</th><th>内容</th><th style="width:150px">证据</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>前端构建产物位置</td>
+      <td><code>vite build</code> 输出到 <code>internal/server/webassets/dist</code>，由 Go <code>//go:embed</code> 打包进服务端二进制。即<strong>前端由 piik-server 自己托管</strong>，鸿蒙端无需另起本地服务。</td>
+      <td><code>package.json</code> → <code>build:web</code></td>
+    </tr>
+    <tr>
+      <td>共享源唯一入口</td>
+      <td><code>captureDisplay(profile)</code> 内只有一处调用：<code>navigator.mediaDevices.getDisplayMedia(displayMediaOptions(captureConstraints(profile)))</code>。全前端再无第二个采集入口。</td>
+      <td><code>media/quality.ts:252</code></td>
+    </tr>
+    <tr>
+      <td>采集约束形状</td>
+      <td><code>{ width:{max:W}, height:{max:H}, frameRate:{ideal:F, max:F} }</code>；音频为 <code>{...audioInputConstraints(false), restrictOwnAudio:true}</code>，外层 <code>systemAudio:"include"</code>、<code>windowAudio:"window"</code>。</td>
+      <td><code>media/quality.ts:238</code></td>
+    </tr>
+    <tr>
+      <td>轨道后处理分支</td>
+      <td><code>cloneSenderVideoTrack</code> 仅在 <code>source.getSettings().displaySurface</code> 为真时才包一层 <code>MediaStreamTrackProcessor → Generator</code> 做方向归一化。若不提供 <code>displaySurface</code>，piik 会<strong>原样使用我们给的 track</strong>（这正是我们要的分支）。</td>
+      <td><code>media/sender-video-track.ts:30</code></td>
+    </tr>
+    <tr>
+      <td>编解码可强制</td>
+      <td><code>applyVideoCodecPreference()</code> 用 <code>setCodecPreferences</code> 把 <code>packetization-mode=1</code> 的 H264 排到最前，其余仅保留 <code>rtx/red/ulpfec</code> 修补编解码。即<strong>能把发送强制成 H.264</strong>，避开 VP8 软编。</td>
+      <td><code>webrtc/video-codec.ts:87</code></td>
+    </tr>
+    <tr>
+      <td>原生桥协议（本轮不用）</td>
+      <td><code>NATIVE_CLIENT_PROTOCOL = 10</code>、子协议 <code>piik-client-v10</code>，走本机回环 WS，服务端由 Go <code>cmd/piik-app</code> 提供。鸿蒙无 Go 运行时，<strong>此路不可复用</strong>。</td>
+      <td><code>native/wire.ts:6</code></td>
+    </tr>
+    <tr>
+      <td>清晰度预设</td>
+      <td>仅 <code>720p30 / 1080p30 / 1080p60</code> 三档 UI 预设；<code>QUALITY_RESOLUTIONS</code> 另列 480p–2160p 五档供高级设置。<strong>无 3120×2080</strong>，但 <code>qualityResolutionLabel()</code> 对非预设值会回退显示 <code>W×H</code>，说明协议与 UI 都容许任意偶数分辨率。</td>
+      <td><code>media/quality.ts:85</code></td>
+    </tr>
+    <tr>
+      <td>构建链要求</td>
+      <td><code>engines.node: "&gt;=24.0.0 &lt;27"</code>，<code>packageManager: npm@11.17.0</code>。本机 node 24.13.0 / npm 11.6.2，版本满足；但 <code>vite</code> 依赖 <code>esbuild</code> 原生二进制，<strong>本机路径 exec 白名单会拦截</strong>。</td>
+      <td><code>package.json</code> + 既有 exec 取证</td>
+    </tr>
+    <tr>
+      <td>注入挂载点可用</td>
+      <td><code>javaScriptOnDocumentStart(scripts: Array&lt;ScriptItem&gt;)</code> 自 <strong>API 11</strong> 起提供，<code>ScriptItem{script, scriptRules}</code>；注释原文：<em>「The script runs before any Javascript code of the page」</em>。<code>scriptRules</code> 支持 <code>https://*</code> 通配。</td>
+      <td><code>component/web.d.ts:7308</code></td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout ok">
+  <p><strong>这三条事实合起来，把移植从「重写」降级成「接管」：</strong>piik 只有一个采集入口 → 覆盖它即可换源；piik 对非预设分辨率有回退显示 → 3120×2080 不需要改协议；piik 自己托管前端 → 鸿蒙端不需要实现任何 HTTP 服务。</p>
+</div>
+
+<h2>3. 现状盘点：问题 → 根因 → 证据</h2>
+<table>
+  <thead><tr><th style="width:180px">问题</th><th style="width:300px">根因</th><th>证据 / 现状</th><th style="width:78px">处置</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>鸿蒙端拿不到自己的屏幕</td>
+      <td>ArkWeb 的 <code>getDisplayMedia</code> 由 embedder 实现，ArkWeb 未接系统屏幕共享选源器</td>
+      <td>探针 B：<code>getDisplayMedia</code> 类型是 <code>function</code>，但从未实测成功出流；不依赖它即可</td>
+      <td><span class="pill p-mid">绕开</span></td>
+    </tr>
+    <tr>
+      <td>原生帧进不了 WebRTC</td>
+      <td>缺「原生 → JS 实时帧」通道</td>
+      <td>v0.9.0 已打通 <code>feedFrame()</code> 同步桥 + I420 转换 1788us/帧；<strong>但从未在 ArkWeb 内消费过</strong></td>
+      <td><span class="pill p-mid">待验</span></td>
+    </tr>
+    <tr>
+      <td>4K 发送能力未知</td>
+      <td>WebCodecs 编码 ≠ WebRTC 编码器</td>
+      <td>capability.json 里 SDP 只出现 <code>profile-level-id=42001f</code>（Baseline 3.1），而系统硬编实测能给 High 5.2</td>
+      <td><span class="pill p-no">首要风险</span></td>
+    </tr>
+    <tr>
+      <td>本机不能构建前端</td>
+      <td><code>esbuild</code> 原生二进制被 exec 白名单拦截</td>
+      <td>对照实验已证明与签名无关，是路径白名单；Go / depot_tools / gn 同样被拦</td>
+      <td><span class="pill p-mid">约束</span></td>
+    </tr>
+    <tr>
+      <td>无 Go 运行时，服务端跑不了</td>
+      <td>piik-server 是 Go 单文件二进制</td>
+      <td>同上，exec 白名单；Docker 亦不可用</td>
+      <td><span class="pill p-mid">外部依赖</span></td>
+    </tr>
+    <tr>
+      <td>录音链路未接</td>
+      <td>采集已能取 <code>OH_ALL_PLAYBACK</code>，但 PCM 未编码</td>
+      <td>探针 A 的 mp4 里 <code>mp4a 2ch@48000</code> 由系统录制器直出，不是我们的通路</td>
+      <td><span class="pill p-low">V1.2</span></td>
+    </tr>
+    <tr>
+      <td>签名绑定死包名</td>
+      <td>证书 profile 只白名单 <code>com.example.apptemplate</code> + 3 个 UDID</td>
+      <td>E6 已踩过</td>
+      <td><span class="pill p-ok">不变</span></td>
+    </tr>
+    <tr>
+      <td>装机必须手动</td>
+      <td><code>hdc list targets</code> 恒为 Empty，<code>tconn</code> 失败</td>
+      <td>已多轮取证</td>
+      <td><span class="pill p-low">沿用</span></td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>4. 目标架构</h2>
+<p>把「原生采集」插到 piik 现有媒体管线的<strong>最上游</strong>，其余全部沿用。整条链路上我们只拥有两个方框（图中加粗），其余是 piik 与 ArkWeb 的既有能力。</p>
+
+<svg viewBox="0 0 1040 470" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'HarmonyOS Sans SC','PingFang SC',sans-serif">
+  <defs>
+    <marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="4.5" orient="auto">
+      <path d="M0,0 L9,4.5 L0,9 z" fill="#6b7684"/>
+    </marker>
+  </defs>
+  <text x="20" y="26" font-size="13" font-weight="700" fill="#1f5fd0">鸿蒙原生侧（Native / ArkTS）</text>
+  <text x="20" y="256" font-size="13" font-weight="700" fill="#1f5fd0">ArkWeb 侧（Chromium 144 · piik 前端，零改动）</text>
+
+  <rect x="20" y="40" width="470" height="185" rx="10" fill="#eaf1fe" stroke="#bcd4fa"/>
+  <rect x="40" y="60" width="150" height="60" rx="8" fill="#ffffff" stroke="#1f5fd0" stroke-width="2"/>
+  <text x="115" y="84" font-size="12.5" font-weight="700" text-anchor="middle" fill="#14181f">OH_AVScreenCapture</text>
+  <text x="115" y="102" font-size="11" text-anchor="middle" fill="#6b7684">3120×2080 RGBA_8888</text>
+
+  <rect x="215" y="60" width="150" height="60" rx="8" fill="#ffffff" stroke="#1f5fd0" stroke-width="2"/>
+  <text x="290" y="84" font-size="12.5" font-weight="700" text-anchor="middle" fill="#14181f">FeedLoop（C++）</text>
+  <text x="290" y="102" font-size="11" text-anchor="middle" fill="#6b7684">memcpy → BT.601 I420</text>
+
+  <rect x="390" y="60" width="80" height="60" rx="8" fill="#ffffff" stroke="#1f5fd0" stroke-width="2"/>
+  <text x="430" y="84" font-size="12" font-weight="700" text-anchor="middle" fill="#14181f">napi</text>
+  <text x="430" y="102" font-size="11" text-anchor="middle" fill="#6b7684">ArrayBuffer</text>
+
+  <line x1="190" y1="90" x2="213" y2="90" stroke="#6b7684" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="365" y1="90" x2="388" y2="90" stroke="#6b7684" stroke-width="1.6" marker-end="url(#ar)"/>
+
+  <rect x="40" y="140" width="430" height="66" rx="8" fill="#ffffff" stroke="#cfd6e2" stroke-dasharray="4 3"/>
+  <text x="55" y="162" font-size="12" font-weight="700" fill="#3d4655">既有能力（v0.9.0 已验证）</text>
+  <text x="55" y="180" font-size="11.5" fill="#6b7684">I420 转换 1788us/帧 · 降采样预览 11.2fps · 系统硬编 MP4 High 5.2</text>
+  <text x="55" y="196" font-size="11.5" fill="#6b7684">PixelMap 预览已修正 srcPixelFormat，颜色正确</text>
+
+  <rect x="540" y="40" width="480" height="185" rx="10" fill="#f3f5f9" stroke="#cfd6e2"/>
+  <rect x="560" y="60" width="200" height="58" rx="8" fill="#ffffff" stroke="#cfd6e2"/>
+  <text x="660" y="82" font-size="12.5" font-weight="700" text-anchor="middle" fill="#14181f">getDisplayMedia（Shim）</text>
+  <text x="660" y="100" font-size="11" text-anchor="middle" fill="#6b7684">javaScriptOnDocumentStart 注入</text>
+
+  <rect x="790" y="60" width="210" height="58" rx="8" fill="#ffffff" stroke="#cfd6e2"/>
+  <text x="895" y="82" font-size="12.5" font-weight="700" text-anchor="middle" fill="#14181f">quality.ts captureDisplay</text>
+  <text x="895" y="100" font-size="11" text-anchor="middle" fill="#6b7684">piik 原始逻辑，未改</text>
+
+  <rect x="560" y="140" width="440" height="66" rx="8" fill="#ffffff" stroke="#cfd6e2"/>
+  <text x="576" y="162" font-size="12" font-weight="700" fill="#3d4655">WebRTC 发送链（piik 原生实现）</text>
+  <text x="576" y="180" font-size="11.5" fill="#6b7684">cloneSenderVideoTrack → setCodecPreferences(h264) → setParameters</text>
+  <text x="576" y="196" font-size="11.5" fill="#6b7684">→ RTCPeerConnection → DTLS/SRTP/ICE（已实测 connected）</text>
+
+  <line x1="540" y1="90" x2="558" y2="90" stroke="#6b7684" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="760" y1="90" x2="788" y2="90" stroke="#6b7684" stroke-width="1.6" marker-end="url(#ar)"/>
+  <line x1="895" y1="118" x2="895" y2="138" stroke="#6b7684" stroke-width="1.6" marker-end="url(#ar)"/>
+
+  <line x1="470" y1="90" x2="540" y2="90" stroke="#1f5fd0" stroke-width="2.2" marker-end="url(#ar)"/>
+  <text x="505" y="82" font-size="10.5" text-anchor="middle" fill="#1f5fd0" font-weight="700">javaScriptProxy</text>
+
+  <text x="20" y="286" font-size="13" font-weight="700" fill="#1f5fd0">外部（另一台机器，不属本工程）</text>
+  <rect x="20" y="300" width="1000" height="140" rx="10" fill="#ffffff" stroke="#e3e7ee"/>
+  <rect x="45" y="322" width="240" height="96" rx="8" fill="#fbfcfe" stroke="#cfd6e2"/>
+  <text x="165" y="346" font-size="12.5" font-weight="700" text-anchor="middle" fill="#14181f">piik-server（Go）</text>
+  <text x="165" y="366" font-size="11" text-anchor="middle" fill="#6b7684">HTTP/WS :8787</text>
+  <text x="165" y="384" font-size="11" text-anchor="middle" fill="#6b7684">内嵌前端 dist</text>
+  <text x="165" y="402" font-size="11" text-anchor="middle" fill="#6b7684">房间/信令/权限</text>
+
+  <rect x="315" y="322" width="240" height="96" rx="8" fill="#fbfcfe" stroke="#cfd6e2"/>
+  <text x="435" y="346" font-size="12.5" font-weight="700" text-anchor="middle" fill="#14181f">SFU / P2P 直连</text>
+  <text x="435" y="366" font-size="11" text-anchor="middle" fill="#6b7684">默认 P2P 优先</text>
+  <text x="435" y="384" font-size="11" text-anchor="middle" fill="#6b7684">STUN :3478 / SFU :7882</text>
+  <text x="435" y="402" font-size="11" text-anchor="middle" fill="#6b7684">自建站点可开转发兜底</text>
+
+  <rect x="585" y="322" width="220" height="96" rx="8" fill="#fbfcfe" stroke="#cfd6e2"/>
+  <text x="695" y="346" font-size="12.5" font-weight="700" text-anchor="middle" fill="#14181f">观众</text>
+  <text x="695" y="366" font-size="11" text-anchor="middle" fill="#6b7684">任意浏览器</text>
+  <text x="695" y="384" font-size="11" text-anchor="middle" fill="#6b7684">无需安装</text>
+  <text x="695" y="402" font-size="11" text-anchor="middle" fill="#6b7684">最多 20 人</text>
+
+  <rect x="835" y="322" width="165" height="96" rx="8" fill="#fdf1df" stroke="#f0dcb8"/>
+  <text x="917" y="346" font-size="12" font-weight="700" text-anchor="middle" fill="#a86200">本轮不覆盖</text>
+  <text x="917" y="366" font-size="11" text-anchor="middle" fill="#a86200">远程控制输入</text>
+  <text x="917" y="384" font-size="11" text-anchor="middle" fill="#a86200">系统内录音频</text>
+  <text x="917" y="402" font-size="11" text-anchor="middle" fill="#a86200">（排入 P1/P3）</text>
+
+  <line x1="720" y1="206" x2="720" y2="300" stroke="#1f5fd0" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#ar)"/>
+  <text x="735" y="256" font-size="10.5" fill="#1f5fd0" font-weight="700">WS / HTTPS</text>
+</svg>
+
+<div class="callout">
+  <p><strong>为什么不做原生桥（<code>piik-client-v10</code>）？</strong>因为那是 App 模式的回环 WS，对端必须是一个 Go 进程（<code>cmd/piik-app</code>），它承担 SFU edge 角色。鸿蒙没有 Go 运行时，要复用就得在 ArkTS 里重实现一整套握手 + 房间 + SFU 边缘逻辑，工作量与收益完全不成比例。而 <code>getDisplayMedia</code> 覆盖只需要一个 shim 文件。</p>
+</div>
+
+<h2>5. 集成方式对比</h2>
+<table>
+  <thead><tr><th style="width:150px">方式</th><th>做法</th><th style="width:118px">改动面</th><th style="width:130px">构建依赖</th><th style="width:96px">结论</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>A · 注入壳</strong></td>
+      <td>ArkWeb 直接加载 <code>http://&lt;server&gt;:8787/</code>，用 <code>javaScriptOnDocumentStart</code> 注入 shim 覆盖 <code>getDisplayMedia</code>，同时 patch <code>RTCRtpSender.setParameters</code> 抬码率。前端源码零改动。</td>
+      <td>只写 ArkTS/C++</td>
+      <td>无（不构建前端）</td>
+      <td><span class="pill p-ok">推荐起步</span></td>
+    </tr>
+    <tr>
+      <td><strong>B · 定制前端</strong></td>
+      <td>fork piik，新增 <code>QUALITY_PROFILES["native"] = 3120×2080@30 / 40Mbps</code> 与 <code>src/client/media/harmonyos-source.ts</code>，构建后把 dist 部署到服务端。shim 仍保留作为帧源。</td>
+      <td>前端 + 原生</td>
+      <td>需一台能跑 npm 的机器</td>
+      <td><span class="pill p-mid">V2 演进</span></td>
+    </tr>
+    <tr>
+      <td><strong>C · 原生重写</strong></td>
+      <td>ArkUI 重写全部界面，手写 <code>signaling.ts</code> 等价客户端，ArkWeb 仅作隐藏的 <code>RTCPeerConnection</code> 引擎。</td>
+      <td>全部</td>
+      <td>无</td>
+      <td><span class="pill p-no">不采用</span></td>
+    </tr>
+  </tbody>
+</table>
+<p><strong>选 A 的理由不只是省事</strong>：piik 的房间权限、路由决策、聊天、表情、播放控制、质量证据体系都是相当厚的实现，重写等于重做一个产品；而 A 的全部风险集中在一个可实测的点上（<em>shim 能不能把原生 track 塞进 piik 的发送器</em>），失败也能当天知道。</p>
+
+<h2>6. 需求列表</h2>
+<table>
+  <thead><tr><th style="width:56px">编号</th><th style="width:112px">模块</th><th style="width:150px">名称</th><th>描述</th><th style="width:52px">优先级</th></tr></thead>
+  <tbody>
+    <tr><td>N1</td><td>应用外壳</td><td>多形态宿主</td><td>保持 <code>com.example.apptemplate</code> 与签名不变；<code>deviceTypes</code> 已含 phone/tablet/2in1，横屏优先，适配 3120×2080 与窗口化</td><td><span class="pill p-ok">P0</span></td></tr>
+    <tr><td>N2</td><td>配置</td><td>服务端地址</td><td>输入/校验/持久化 piik-server 地址（<code>preferences</code>），带连通性探测与错误提示；支持局域网 IP 与域名</td><td><span class="pill p-ok">P0</span></td></tr>
+    <tr><td>N3</td><td>采集</td><td>原生屏幕采集</td><td>复用 <code>piik_capture.cpp</code>：<code>OH_CAPTURE_HOME_SCREEN</code> + <code>OH_VIDEO_SOURCE_SURFACE_RGBA</code>，3120×2080，stride 12544，I420 输出</td><td><span class="pill p-ok">P0</span></td></tr>
+    <tr><td>N4</td><td>ArkWeb</td><td>会话页承载</td><td>加载服务端前端；处理 <code>onPageBegin/onPageEnd</code>、权限请求、下载、外链；错误页可重试</td><td><span class="pill p-ok">P0</span></td></tr>
+    <tr><td>N5</td><td>注入</td><td>getDisplayMedia Shim</td><td><code>javaScriptOnDocumentStart</code> 注入：替换 <code>navigator.mediaDevices.getDisplayMedia</code>，返回 <code>MediaStreamTrackGenerator</code> 视频轨；<code>getSettings()</code> 返回真实宽高帧率但<strong>不返回 <code>displaySurface</code></strong>（走 piik 的直通分支）</td><td><span class="pill p-ok">P0</span></td></tr>
+    <tr><td>N6</td><td>桥</td><td>帧同步桥</td><td><code>javaScriptProxy</code> 暴露 <code>frame()/info()/start()/stop()</code>；<code>frame()</code> 返回 I420 <code>ArrayBuffer</code>；含背压（帧未取走则复用上一帧）</td><td><span class="pill p-ok">P0</span></td></tr>
+    <tr><td>N7</td><td>发送</td><td>码率与编码兜底</td><td>patch <code>RTCRtpSender.prototype.setParameters</code>：video 的 <code>maxBitrate</code> 不低于 40 Mbps、<code>degradationPreference=maintain-resolution</code>；确保 <code>setCodecPreferences</code> 命中 H.264</td><td><span class="pill p-ok">P0</span></td></tr>
+    <tr><td>N8</td><td>保活</td><td>后台持续共享</td><td><code>backgroundTaskManager.startBackgroundRunning</code>（<code>audioRecording</code> 已配）；切后台不采集暂停、不断流</td><td><span class="pill p-ok">P0</span></td></tr>
+    <tr><td>N9</td><td>诊断</td><td>发送实况面板</td><td>从 <code>getStats()</code> 取 <code>outbound-rtp</code>：<code>frameWidth/Height/framesPerSecond/encoderImplementation/qualityLimitationReason</code>，回显到原生 UI。这是 4K 是否真的成立的唯一硬证据</td><td><span class="pill p-ok">P0</span></td></tr>
+    <tr><td>N10</td><td>音频</td><td>麦克风输入</td><td>shim 内用真实 <code>getUserMedia({audio:true})</code> 得麦克风轨，与原视频轨合成同一个 <code>MediaStream</code> 返回给 piik</td><td><span class="pill p-mid">P1</span></td></tr>
+    <tr><td>N11</td><td>音频</td><td>系统内录</td><td><code>OH_ALL_PLAYBACK</code> PCM → WebCodecs <code>AudioEncoder(opus)</code> → <code>MediaStreamTrackGenerator({kind:'audio'})</code>；与麦克风混音</td><td><span class="pill p-mid">P1</span></td></tr>
+    <tr><td>N12</td><td>稳定性</td><td>重连与崩溃恢复</td><td>WS 断开自动重连；WebView 渲染进程崩溃后重建并恢复会话；10 分钟长稳不掉帧雪崩</td><td><span class="pill p-mid">P1</span></td></tr>
+    <tr><td>N13</td><td>适配</td><td>分辨率自适应</td><td>外接显示器/投屏导致分辨率变化时，重建采集并平滑切换；非 3120×2080 时按偶数对齐</td><td><span class="pill p-mid">P1</span></td></tr>
+    <tr><td>N14</td><td>设置</td><td>原生设置页</td><td>ArkUI 页覆盖：原生/1440p/1080p 三档、帧率上限、码率上限、是否共享系统声音、连接拓扑诊断</td><td><span class="pill p-low">P2</span></td></tr>
+    <tr><td>N15</td><td>体验</td><td>常驻与快捷操作</td><td>托盘/最小化常驻，通知栏一键停止共享；异常中断给明确原因而非静默</td><td><span class="pill p-low">P2</span></td></tr>
+    <tr><td>N16</td><td>录制</td><td>本地 MP4</td><td>复用探针 A 的 <code>AVScreenCaptureRecorder</code>，与共享并行或二选一</td><td><span class="pill p-low">P3</span></td></tr>
+    <tr><td>N17</td><td>远程控制</td><td>观众操作主播</td><td>piik 有该能力；鸿蒙作主播需把远端输入事件注入系统（需 <code>@ohos.multimodalInput</code> 注入能力，权限未知）</td><td><span class="pill p-low">P3</span></td></tr>
+  </tbody>
+</table>
+
+<h2>7. 版本切分</h2>
+<table>
+  <thead><tr><th style="width:76px">版本</th><th style="width:150px">主题</th><th>交付内容</th><th style="width:200px">验收标准</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>V1.0</strong></td>
+      <td>能连能看</td>
+      <td>N1 N2 N4 + 观众角色。ArkWeb 加载服务端、创建/加入房间、作为观众收流</td>
+      <td>屏幕上出现主播画面；<code>inbound-rtp</code> 有帧；WS 在线</td>
+    </tr>
+    <tr>
+      <td><strong>V1.1</strong></td>
+      <td>能发（4K 门槛）</td>
+      <td>N3 N5 N6 N7 N9 + 主播角色</td>
+      <td><code>outbound-rtp</code> 报 <code>frameWidth=3120 / frameHeight=2080</code> 且 <code>framesPerSecond≥25</code>，<code>encoderImplementation</code> 含硬件标识。任一不达标即触发降级预案</td>
+    </tr>
+    <tr>
+      <td><strong>V1.2</strong></td>
+      <td>能听</td>
+      <td>N10（麦克风）→ N11（系统内录）</td>
+      <td>观众端听到声音，<code>inbound-rtp audio</code> 有包；无爆音/回声</td>
+    </tr>
+    <tr>
+      <td><strong>V1.3</strong></td>
+      <td>能稳</td>
+      <td>N8 N12 N13</td>
+      <td>切后台 5 分钟不断流；连续 10 分钟 <code>framesPerSecond</code> 不低于起始值 80%</td>
+    </tr>
+    <tr>
+      <td><strong>V2.0</strong></td>
+      <td>好用</td>
+      <td>N14 N15 + 可选方案 B（定制前端预设）</td>
+      <td>原生设置页可切换分辨率并立即生效；界面符合鸿蒙大屏交互</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="callout warn">
+  <p><strong>V1.1 的降级预案先说清楚，避免临场拍脑袋。</strong>若实测 <code>outbound-rtp</code> 在 3120×2080 下帧率低于 20 或 <code>qualityLimitationReason=cpu</code>，按此顺序降级并各留证据：① 3120×2080@20 → ② 2560×1707（同比例 0.82×）→ ③ 2160×1440 → ④ 1920×1280。每一档都记录 <code>encoderImplementation</code> 与 <code>framesPerSecond</code>，最终取"观众可用的最高档"。</p>
+</div>
+
+<h2>8. 红线（明确不做）</h2>
+<div class="panel">
+  <ol>
+    <li><strong>不改 <code>bundleName</code>、不改签名、不改已有存储键</strong>——证书 profile 只白名单 <code>com.example.apptemplate</code> + 3 个 UDID，改了就无法装机。</li>
+    <li><strong>不自研 WebRTC / SRTP / ICE</strong>——Chromium 已具备且实测 <code>dtls+ice ok</code>；自研需要 DTLS 证书链与 SRTP 密钥派生，NDK 亦无公开 openssl 头。</li>
+    <li><strong>不把 Go 服务端移植到鸿蒙</strong>——无 Go 运行时，且路径 exec 白名单禁止任意新 ELF。</li>
+    <li><strong>不做 VP8 4K 软编</strong>——3120×2080 VP8 纯软件编码在移动 SoC 上必然掉到个位数帧率；H.264 硬编是唯一解。</li>
+    <li><strong>不重写 piik 协议客户端</strong>——房间权限、路由决策、质量证据体系体量过大，重写必然引入行为失配。</li>
+    <li><strong>不动上游未核实的 API</strong>——所有 ArkWeb/媒体能力先在 <code>.d.ts</code> 或实测中确认存在，不凭记忆写。</li>
+  </ol>
+</div>
+
+<h2>9. 风险登记</h2>
+<table>
+  <thead><tr><th style="width:56px">编号</th><th style="width:210px">风险</th><th style="width:74px">等级</th><th>缓解 / 判定方式</th></tr></thead>
+  <tbody>
+    <tr><td>R1</td><td>ArkWeb 的 WebRTC 编码器在 3120×2080 下掉档或掉帧</td><td><span class="pill p-no">高</span></td><td>V1.1 首日实测 <code>outbound-rtp</code>；SDP 里目前只见到 <code>42001f</code>（Baseline 3.1），但 Chromium 发送端通常不等同于协商值。不达标即按 §7 降级预案逐档取证</td></tr>
+    <tr><td>R2</td><td><code>MediaStreamTrackGenerator</code> 在 ArkWeb 只能构造不能写入</td><td><span class="pill p-mid">中</span></td><td>探针里只验证了 <code>typeof === "function"</code>。V1.1 第一步就先写 10 帧最小用例，失败则退回 <code>canvas.captureStream()</code>（capability.json 已证 <code>canvasCaptureStream:true</code>）</td></tr>
+    <tr><td>R3</td><td>26 MB/帧跨 napi 边界的 marshalling 开销</td><td><span class="pill p-mid">中</span></td><td>传 I420（9.7 MB）而非 RGBA；若仍不够，改传降采样前的 Y 平面 + 色度独立通道，或在 napi 层复用同一 <code>ArrayBuffer</code> 避免反复分配</td></tr>
+    <tr><td>R4</td><td>piik 页面下发严格 CSP，注入脚本被拒</td><td><span class="pill p-mid">中</span></td><td><code>javaScriptOnDocumentStart</code> 属 embedder 注入，通常不受页面 CSP 约束，但仍需实测；若被拒，改用 <code>onInterceptRequest</code> 向 HTML 里插入 <code>&lt;script&gt;</code>（需 nonce 时不可行）</td></tr>
+    <tr><td>R5</td><td>服务端需 <code>wss://</code> 时的证书校验</td><td><span class="pill p-low">低</span></td><td>局域网用 <code>http://</code> 最省事；公网场景需 <code>onSslErrorEventReceive</code> 策略，默认不绕过</td></tr>
+    <tr><td>R6</td><td>piik 前端为桌面设计，触控交互不适配</td><td><span class="pill p-mid">中</span></td><td>3120×2080 大屏下桌面布局可用性尚可；V2.0 再评估是否需要 <code>setViewportSize</code>/最小宽度策略</td></tr>
+    <tr><td>R7</td><td>本机无法 <code>vite build</code>（esbuild ELF 被拦）</td><td><span class="pill p-mid">中</span></td><td>方案 A 完全规避；若转方案 B，需在一台普通电脑上构建后把 dist 部署到服务端</td></tr>
+    <tr><td>R8</td><td>装机全靠手动，迭代节奏慢</td><td><span class="pill p-low">低</span></td><td>沿用「出 HAP → 用户双击安装 → 截图回传」循环；每个版本都带可见版本号与自检信息</td></tr>
+  </tbody>
+</table>
+
+<h2>10. 验证方法（四道防线）</h2>
+<div class="panel">
+  <h4>防线一 · 纯逻辑回归</h4>
+  <p>shim 的约束解析、分辨率对齐、码率计算抽成纯函数，用 <code>node</code> 跑断言；不依赖设备即可验证。</p>
+  <h4>防线二 · 双构建</h4>
+  <p><code>debug</code> 与 <code>release</code> 各构建一次，两者都必须通过；release 额外确认无 <code>console.log</code> 残留、无 debug 证书字段。</p>
+  <h4>防线三 · 装机验版本</h4>
+  <p>安装后首屏必须显示 <code>版本号 + 构建时间 + 采集状态</code>；版本号双处同步（<code>AppScope/app.json5</code> 与代码内常量）。</p>
+  <h4>防线四 · UI 验收</h4>
+  <p>4K 是否成立<strong>只看一个数字</strong>：<code>RTCOutboundRtpStreamStats.frameWidth/frameHeight/framesPerSecond</code>。把 <code>getStats()</code> 结果通过 <code>runJavaScript</code> 拉回原生侧显示，杜绝"看起来挺流畅"这种主观判断。</p>
+</div>
+
+<pre><code><span class="cmt">// 注入 shim 的骨架（V1.1 要实现的部分，此处仅示意契约）</span>
+(function () {
+  const md = navigator.mediaDevices;
+  if (!md) return;
+  const real = md.getDisplayMedia.bind(md);
+
+  md.getDisplayMedia = async function (opts) {
+    if (typeof piikBridge === 'undefined') return real(opts);   <span class="cmt">// 桥不在就退回原生</span>
+    const info = piikBridge.start();                            <span class="cmt">// 启动采集，返回 {width,height}</span>
+    const gen  = new MediaStreamTrackGenerator({ kind: 'video' });
+    const sink = gen.writable.getWriter();
+    const vt   = gen;
+    <span class="cmt">// 刻意不返回 displaySurface：让 piik 走 cloneSenderVideoTrack 的直通分支</span>
+    vt.getSettings = () => ({ width: info.width, height: info.height, frameRate: 30 });
+    vt.getConstraints = () => ({});
+    vt.applyConstraints = () => Promise.resolve();
+
+    (async function pump() {
+      const t0 = performance.now();
+      for (;;) {
+        const buf = piikBridge.frame();                          <span class="cmt">// I420 ArrayBuffer</span>
+        if (!buf) { await new Promise(r =&gt; setTimeout(r, 5)); continue; }
+        const f = new VideoFrame(new Uint8Array(buf), {
+          format: 'I420', codedWidth: info.width, codedHeight: info.height,
+          timestamp: Math.round((performance.now() - t0) * 1000),
+        });
+        await sink.write(f);
+        f.close();
+      }
+    })();
+
+    const audio = await md.getUserMedia({ audio: true }).catch(() =&gt; null);
+    return new MediaStream([vt, ...(audio ? audio.getAudioTracks() : [])]);
+  };
+})();</code></pre>
+
+<h2>11. 待拍板决策点</h2>
+
+<div class="decide">
+  <h3>D1 · 服务端从哪来？</h3>
+  <p class="q">piik-server 是 Go 单文件程序，鸿蒙跑不了。没有服务端就只能做点对点手动换 SDP，那已经不是 piik 了。</p>
+  <div class="opt rec">
+    <b>A（推荐）局域网内另一台电脑跑官方 Release</b>
+    <p>解压即用，默认 <code>:8787</code>，媒体默认 P2P 直连不经服务器。鸿蒙端填 IP 即可。零额外开发。</p>
+  </div>
+  <div class="opt">
+    <b>B · 公网 VPS 自建</b>
+    <p>需要域名 + HTTPS 反代 + STUN，可开 SFU 转发改善受限网络连通性。适合长期使用，但配置成本高。</p>
+  </div>
+  <div class="opt">
+    <b>C · 暂时没有，先做不依赖服务端的部分</b>
+    <p>V1.0 只能做到「原生采集 + 本地自检 + 预览」，无法端到端验证。等有服务端再继续。</p>
+  </div>
+</div>
+
+<div class="decide">
+  <h3>D2 · 集成方式</h3>
+  <p class="q">决定要不要动 piik 前端源码。</p>
+  <div class="opt rec">
+    <b>A（推荐）注入壳，前端零改动</b>
+    <p>只写 ArkTS + C++。分辨率靠 shim 覆写约束、码率靠 patch <code>setParameters</code>。本机就能完整交付，风险集中且可当天证伪。</p>
+  </div>
+  <div class="opt">
+    <b>B · fork 前端，新增「原生分辨率」预设</b>
+    <p>更干净、码率与 H.264 偏好可一等配置，但需要你在 Mac/PC 上跑一次 <code>npm run build:web</code>（本机 esbuild 被拦），再把 dist 传到服务端。</p>
+  </div>
+</div>
+
+<div class="decide">
+  <h3>D3 · V1 的音频范围</h3>
+  <p class="q">系统内录是独立的一条链路，会明显拖长首个可用版本。</p>
+  <div class="opt rec">
+    <b>A（推荐）先只做麦克风</b>
+    <p>复用一个 <code>getUserMedia({audio:true})</code> 就够，Opus 由 Chromium 编码。画面先跑通，声音后补。</p>
+  </div>
+  <div class="opt">
+    <b>B · 麦克风 + 系统内录一起做</b>
+    <p>系统内录要 <code>OH_ALL_PLAYBACK</code> PCM → <code>AudioEncoder(opus)</code> → 音频 Generator 轨，还要处理与麦克风混音，验证点较多。</p>
+  </div>
+  <div class="opt">
+    <b>C · V1 完全不做音频</b>
+    <p>最快出画面，但观众端是无声的，观感上不像"完整移植"。</p>
+  </div>
+</div>
+
+<footer>
+  依据：<code>TNTcraftHIM/Piik@main</code> 源码（本地核验 17 个文件）· 鸿蒙 SDK API 26 <code>component/web.d.ts</code> · 探针 v0.9.0 实测数据（3120×2080 / RGBA_8888 / stride 12544 / I420 1788us/帧）· 2026-11-14<br>
+  未核实项：ArkWeb 是否支持向 <code>MediaStreamTrackGenerator</code> 写入视频帧；WebRTC 编码器在 3120×2080 的实际档次/Level/帧率；<code>javaScriptProxy</code> 返回 ArrayBuffer 的拷贝开销。
+</footer>
+
+</div>
+</body>
+</html>

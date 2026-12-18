@@ -1,0 +1,13 @@
+{
+  "modelVersion": "7.26.11",
+  "dependencies": {
+    "@ohos/hvigor-ohos-plugin": "file:/data/service/hnp/hmos-clt.org/hmos-clt_1.0.0/hvigor/hvigor-ohos-plugin"
+  },
+  "execution": {
+    "analyze": "normal",
+    "daemon": true,
+    "incremental": true,
+    "parallel": true,
+    "typeCheck": false
+  }
+}

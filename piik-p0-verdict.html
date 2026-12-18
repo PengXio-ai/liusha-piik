@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piik P0 探针结论（ArkWeb 能力实测 · 路线修正 · P1 清单）</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#14181f; --ink-2:#3d4655; --ink-3:#6b7684;
+    --line:#e3e7ee; --line-2:#cfd6e2;
+    --brand:#1f5fd0; --brand-soft:#eaf1fe;
+    --ok:#0e7c4a; --ok-soft:#e6f5ee;
+    --warn:#a86200; --warn-soft:#fdf1df;
+    --bad:#b32d2d; --bad-soft:#fceceb;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.72 -apple-system,"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 28px 96px}
+  header.hero{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:30px 32px;margin-bottom:26px}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);font-weight:700}
+  h1{font-size:27px;line-height:1.3;margin:10px 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--ink-3);font-size:13.5px;margin:0}
+  .tags{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+  .tag{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--brand-soft);color:var(--brand);border:1px solid #d3e2fb}
+  h2{font-size:19px;margin:44px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  h3{font-size:15.5px;margin:26px 0 8px}
+  h4{font-size:14px;margin:18px 0 6px;color:var(--ink-2)}
+  p{margin:9px 0}
+  ul,ol{margin:8px 0 8px;padding-left:22px}
+  li{margin:4px 0}
+  code{font-family:var(--mono);font-size:12.5px;background:#f1f3f7;border:1px solid var(--line);
+    padding:1px 5px;border-radius:4px;color:#243043;word-break:break-word}
+  pre{background:#12161d;color:#dfe6ef;padding:14px 16px;border-radius:10px;overflow:auto;
+    font-family:var(--mono);font-size:12.5px;line-height:1.62;margin:12px 0}
+  pre code{background:none;border:none;color:inherit;padding:0}
+  .cmt{color:#7c8b9f}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;background:var(--panel)}
+  th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+  th{background:#f3f5f9;font-weight:600;font-size:12.5px;color:var(--ink-2)}
+  tbody tr:nth-child(even){background:#fbfcfe}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:16px 0}
+  .callout{border-left:3px solid var(--brand);background:var(--brand-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .callout.ok{border-color:var(--ok);background:var(--ok-soft)}
+  .callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+  .callout.bad{border-color:var(--bad);background:var(--bad-soft)}
+  .callout p:first-child{margin-top:0}.callout p:last-child{margin-bottom:0}
+  .pill{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+  .p-ok{background:var(--ok-soft);color:var(--ok);border:1px solid #bfe6d3}
+  .p-no{background:var(--bad-soft);color:var(--bad);border:1px solid #f3cdcb}
+  .p-mid{background:var(--warn-soft);color:var(--warn);border:1px solid #f0dcb8}
+  .p-low{background:#eef1f6;color:var(--ink-3);border:1px solid var(--line-2)}
+  .kv{display:grid;grid-template-columns:190px 1fr;gap:2px 16px;font-size:13.5px}
+  .kv dt{color:var(--ink-3)}
+  .kv dd{margin:0;font-family:var(--mono);font-size:12.5px;word-break:break-all}
+  .gate{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+  .gatecard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .gatecard h4{margin:0 0 6px;font-size:14px}
+  .gatecard .big{font-size:20px;font-weight:800;color:var(--ok);letter-spacing:-.01em}
+  footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);color:var(--ink-3);font-size:12.5px}
+  @media(max-width:720px){.gate{grid-template-columns:1fr}.kv{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker">Piik × HarmonyOS NEXT · P0 可行性探针</div>
+  <h1>P0 结论：ArkWeb 具备完整 WebRTC 端点能力，但缺「自定义视频源」注入接口</h1>
+  <p class="sub">实测机型：本机鸿蒙电脑（Tablet / OpenHarmony 7.0）　·　ArkWeb 内核 Chromium 144.0.0.0　·　SDK API 26　·　2026-11-14</p>
+  <div class="tags">
+    <span class="tag">双门槛通过</span>
+    <span class="tag">H.264 可发</span>
+    <span class="tag">DTLS+ICE 连通</span>
+    <span class="tag">MediaStreamTrackGenerator 可用</span>
+    <span class="tag">canvas.captureStream 可用</span>
+  </div>
+</header>
+
+<h2>1. 一句话结论</h2>
+<div class="panel">
+  <p><strong>P0 两道硬门槛全部达成，且采集侧能力远超预期。</strong>探针 A 的产物经解析为 <code>avc1 / 3120×2080 / H.264 High(100) / Level 5.2 / 27.42 fps</code>——系统硬编直接给出了<strong>原生 4K、High 档、Level 5.2</strong> 的码流，而不是名义上的 Baseline 3.1。探针 B 的 <code>RTCPeerConnection</code> 真实建链（<code>dtls+ice ok</code>），<code>addTransceiver('video')</code> → <code>setLocalDescription</code> 走通。</p>
+  <p><strong>上一版的关键判断需要修正</strong>：<code>MediaStreamTrackGenerator</code> 实际是 <code>function</code>（可用），不是 <code>undefined</code>。因此「原生帧直接注入」这条路<strong>存在</strong>，且比 canvas 中转少一次 GPU 绘制。之前的否定结论源于截图误读，已用 <code>capability.json</code> 原始数据纠正。</p>
+  <p><strong>真正的新矛盾</strong>：原生侧能出 H.264 High 5.2 原生 4K，而 ArkWeb 的 WebRTC 只声明 Constrained Baseline 3.1。两者的档次与 Level 不匹配，这决定了 P1 究竟该把码流交给 pion（保 4K 画质）还是交给浏览器重编（降到 1080p）。</p>
+</div>
+
+<h2>2. 验收结果对照</h2>
+
+<div class="gate">
+  <div class="gatecard">
+    <h4>门槛 A — 屏幕采集出帧，编码为 h264</h4>
+    <div class="big">✓ 完全达成</div>
+    <p><code>probe-a.mp4</code> <strong>4,155,010 B</strong>，实测 <strong>avc1 / 3120×2080 / H.264 High(100) / Level 5.2 / 27.42 fps / 279 帧 / 10.175 s</strong>；音轨 <code>mp4a</code> AAC-LC 48 kHz 2ch。码率约 3.26 Mbps。<code>stopRecording ok</code> → <code>release ok</code> 全流程无错。</p>
+  </div>
+  <div class="gatecard">
+    <h4>门槛 B — RTCPeerConnection + addTransceiver 可 setLocalDescription</h4>
+    <div class="big">✓ 完全达成</div>
+    <p><code>transceiver: true</code>、<code>senderKind: present</code>、<code>setLocalDescription: "ok"</code>、<code>sdpType: "offer"</code>、<code>hasVideoMline: true</code>；双 PC 回环 <code>peer.result = connected</code>。</p>
+  </div>
+</div>
+
+<h3>实测环境基线</h3>
+<dl class="kv">
+  <dt>User-Agent</dt><dd>Mozilla/5.0 (Tablet; OpenHarmony 7.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Safari/537.36 ArkWeb/7.0.0.111</dd>
+  <dt>内核</dt><dd>Chromium 144.0.0.0 / ArkWeb 7.0.0.111</dd>
+  <dt>isSecureContext</dt><dd>true</dd>
+  <dt>origin / protocol</dt><dd>resource://rawfile / resource:</dd>
+  <dt>屏幕</dt><dd>3120 × 2080 @ density 1.90（实测 1.899999976158142）</dd>
+  <dt>探测页来源</dt><dd>$rawfile('probe.html')，无本地 HTTP 服务</dd>
+  <dt>能力 JSON 长度</dt><dd>arkweb raw 1954 字符 / capability.json 2674 字符</dd>
+</dl>
+
+<h2>3. 能力矩阵（19 项实测）</h2>
+
+<h3>3.1 可直接用</h3>
+<table>
+  <thead><tr><th style="width:270px">能力位</th><th style="width:110px">结果</th><th>对 Piik 的意义</th></tr></thead>
+  <tbody>
+    <tr><td><code>RTCPeerConnection</code></td><td><span class="pill p-ok">function</span></td><td>观看端/发送端可完全在 ArkWeb 内实现，无需 libwebrtc</td></tr>
+    <tr><td><code>RTCDataChannel</code></td><td><span class="pill p-ok">function</span></td><td>piik 的控制通道 / 剪贴板 / 文件传输可复用</td></tr>
+    <tr><td>ICE + DTLS 全栈</td><td><span class="pill p-ok">connected</span></td><td>本机双 PC 回环 8s 内完成握手，栈是真实可用的</td></tr>
+    <tr><td><code>video/H264</code> 发送</td><td><span class="pill p-ok">capabilities 含</span></td><td>与 piik 服务端 pion 的 H.264 协商一致，无需转码</td></tr>
+    <tr><td><code>packetization-mode=1</code></td><td><span class="pill p-ok">fmtp 确认</span></td><td>支持 FU-A 分片，pion 的 H264 payloader 可直接对接</td></tr>
+    <tr><td><code>red</code> / <code>ulpfec</code></td><td><span class="pill p-ok">SDP 含</span></td><td>弱网抗丢包可用，与 pion 侧 FEC 策略对得上</td></tr>
+    <tr><td><code>RTCRtpScriptTransform</code></td><td><span class="pill p-ok">function</span></td><td>可在 Worker 里改写已编码帧（加密/统计）</td></tr>
+    <tr><td><code>MediaStreamTrackProcessor</code></td><td><span class="pill p-ok">function</span></td><td>读侧可拿到 VideoFrame 流</td></tr>
+    <tr><td><code>canvas.captureStream()</code></td><td><span class="pill p-ok">true</span></td><td><strong>关键</strong>：这是唯一可用的自定义视频源注入点</td></tr>
+    <tr><td>WebCodecs（Enc/Dec/Frame）</td><td><span class="pill p-ok">function</span></td><td><code>VideoEncoder</code>/<code>VideoDecoder</code>/<code>VideoFrame</code>/<code>AudioEncoder</code> 齐全</td></tr>
+    <tr><td><code>MediaRecorder</code></td><td><span class="pill p-ok">function</span></td><td>本地录制兜底可用</td></tr>
+  </tbody>
+</table>
+
+<h3>3.2 缺失 / 不可依赖</h3>
+<table>
+  <thead><tr><th style="width:270px">能力位</th><th style="width:110px">结果</th><th>影响与替代</th></tr></thead>
+  <tbody>
+    <tr><td><code>MediaStreamTrackGenerator</code></td><td><span class="pill p-ok">function</span></td><td><strong>关键能力，可用</strong>。Insertable Streams 的「写端」存在，可把 <code>VideoFrame</code> 直接变成 MediaStreamTrack 交给 PC，省掉 canvas 的 GPU 绘制。已补 <code>write→createOffer</code> 实测（v0.3.1 探针）</td></tr>
+    <tr><td><code>documentPictureInPicture</code></td><td><span class="pill p-no">undefined</span></td><td>画中画需用系统窗口能力（<code>window.createSubWindow</code>）自建，纯 Web 方案没有</td></tr>
+  </tbody>
+</table>
+
+<h3>3.3 存在但语义未验证</h3>
+<table>
+  <thead><tr><th style="width:270px">能力位</th><th style="width:110px">结果</th><th>必须实测的点</th></tr></thead>
+  <tbody>
+    <tr><td><code>getUserMedia</code></td><td><span class="pill p-mid">function</span></td><td>API 存在 ≠ 能出流。若真能拿到麦克风，<strong>音频链路可完全省掉 libopus 移植</strong>（原方案最重的一块）</td></tr>
+    <tr><td><code>getDisplayMedia</code></td><td><span class="pill p-mid">function</span></td><td>若可用则整个采集层可绕开 AVScreenCapture；按鸿蒙权限模型判断大概率会被拒，但值得一试</td></tr>
+    <tr><td><code>mediaDevices</code></td><td><span class="pill p-mid">object</span></td><td>需 <code>enumerateDevices()</code> 看是否真枚举出设备</td></tr>
+    <tr><td>视频编码支持清单</td><td><span class="pill p-mid">VP8/H264/AV1/VP9</span></td><td>VP9/AV1 在 SDP 中排在 H264 之前，实际协商会被优先级影响，需 <code>setCodecPreferences</code> 强制 H264</td></tr>
+  </tbody>
+</table>
+
+<h2>4. SDP 证据：为什么这对 Piik 是好消息</h2>
+<p>探针抓到的 <code>a=fmtp</code> 行：</p>
+<pre><code>a=fmtp:97  apt=96
+a=fmtp:100 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f
+a=fmtp:101 apt=100
+a=fmtp:103 level-asymmetry-allowed=1;packetization-mode=1;profile-level-id=42001f</code></pre>
+<table>
+  <thead><tr><th style="width:210px">字段</th><th>含义</th><th>与 Piik 的匹配度</th></tr></thead>
+  <tbody>
+    <tr><td><code>profile-level-id=42001f</code></td><td>profile_idc=0x42（66, Baseline）· level_idc=0x1f（31 → Level 3.1）</td><td><span class="pill p-mid">注意</span> 这是 <strong>ArkWeb 作为接收端</strong>的声明。原生硬编实际产出的是 <code>640034</code>（High 5.2），两者不同档 —— 见 §7</td></tr>
+    <tr><td><code>packetization-mode=1</code></td><td>允许 FU-A 非交错分片</td><td><span class="pill p-ok">必须项</span> 缺这个 pion 无法打包大帧</td></tr>
+    <tr><td><code>level-asymmetry-allowed=1</code></td><td>收发两端 Level 可不同</td><td>宽松，利于设备端降级</td></tr>
+    <tr><td>Level 3.1 → 名义上限 1280×720@30</td><td>宏块数 3600、码率上限 14 Mbps</td><td><span class="pill p-mid">需实测</span> 这是 Chromium 默认 offer 的保守值。屏幕 3120×2080 需要 Level 5.2，<strong>但不等于协商必然失败</strong>（见下）</td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <p><strong>关于 Level 3.1 的修正</strong>：上一版报告把它写成「协议上否决原生分辨率」，这个判断过强。准确口径是：</p>
+  <ul>
+    <li><code>profile-level-id</code> 是 <strong>codec 参数声明</strong>，不是会话硬约束；Chromium 默认 offer 一律给 <code>42001f</code>。</li>
+    <li><code>level-asymmetry-allowed=1</code> 明确允许收发两端 Level 不同，发送端可以用更高 Level 编码。</li>
+    <li>真正的限制在<strong>接收端解码能力</strong>：如果对端（pion/其他浏览器）也按 3.1 解，超出宏块上限的帧会解不出来。</li>
+    <li>所以结论应为「<strong>P1 必须用 <code>setCodecPreferences</code> 尝试协商到 42e02a（Level 4.2）并实测 answer 里的实际值</strong>」，而不是「一定得降到 720p」。工程上先按 1080p 设计仍是稳妥选择。</li>
+  </ul>
+</div>
+
+<h2>5. 视频注入路径：两条，且都不需要 canvas 中转</h2>
+
+<p>Piik 的原始设计里，设备端是「原生采集 → 原生编码 → pion 发送」。搬到 ArkWeb 后，这一步并没有断——<code>MediaStreamTrackGenerator</code> 实测可用，写端存在。真正的问题从「能不能注入」变成了「<strong>注入进去之后用谁的编码器</strong>」。</p>
+
+<h3>5.1 可行路径对比</h3>
+<table>
+  <thead><tr><th style="width:200px">路径</th><th style="width:90px">可行性</th><th>形态与代价</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>原生采集 → <code>VideoFrame</code> → <code>MediaStreamTrackGenerator</code> → PC</td>
+      <td><span class="pill p-ok">可行</span></td>
+      <td><strong>推荐路径</strong>。省掉 canvas 的 GPU 上传与绘制，直接构造 <code>VideoFrame</code> 写入 track，浏览器侧编码。每帧仍需一次跨语言 RGBA/I420 拷贝，须先降采样</td>
+    </tr>
+    <tr>
+      <td>原生采集 → NAPI 传 RGBA → canvas 绘制 → <code>captureStream()</code> → PC</td>
+      <td><span class="pill p-ok">可行</span></td>
+      <td>兜底路径。比上面多一次 canvas 绘制，但在 <code>VideoFrame</code> 构造参数不合规时有更好的容错</td>
+    </tr>
+    <tr>
+      <td><code>VideoFrame</code> + <code>VideoEncoder</code> → 自建 RTP → DataChannel 转发</td>
+      <td><span class="pill p-mid">理论可行</span></td>
+      <td>能编码但拿不到 sender 的写口，只能在 DataChannel 里手搓 RTP，等于自己实现拥塞控制与重传，不划算</td>
+    </tr>
+    <tr>
+      <td>走 T1：libwebrtc 原生 + NAPI 暴露</td>
+      <td><span class="pill p-ok">可行</span></td>
+      <td>性能最优、能力最全，但要按 GN 工具链移植整棵 libwebrtc，工作量与长期维护成本高</td>
+    </tr>
+  </tbody>
+</table>
+
+<h3>5.2 修正后的 T2 数据流（VideoFrame 直注）</h3>
+<pre><code><span class="cmt">// 原生侧</span>
+OH_AVScreenCapture_StartScreenCaptureWithSurface(cap, window)
+        │
+        ├──(A) 原始帧 → 降采样 1280×720 → RGBA ──NAPI──→ ArkWeb
+        │
+        └──(B) 原始帧 → OH_VideoEncoder(NativeWindow) 硬编 H.264 High 5.2
+                        └── 码流 → pion（T1 混合路线，保 4K 画质）
+
+<span class="cmt">// ArkWeb 侧（T2）</span>
+NAPI 回调拿到 ArrayBuffer
+   → new VideoFrame(rgba, {format:'RGBA', codedWidth, codedHeight})
+   → generator.writable.write(frame)
+   → pc.addTrack(generator)        <span class="cmt">// 浏览器侧编码</span>
+   → ICE / SRTP ──→ piik 服务端</code></pre>
+<div class="callout">
+  <p><strong>(A) 这一跳仍是 P1 的核心风险点。</strong>26 MB/帧的跨语言拷贝在 30fps 下就是 780 MB/s，必须先在原生侧降采样到 1280×720（约 3.7 MB/帧）。<code>MediaStreamTrackGenerator</code> 只是省掉了 canvas 绘制，没有省掉拷贝。</p>
+</div>
+
+<h3>5.3 真正的矛盾：两套编码能力不匹配</h3>
+<table>
+  <thead><tr><th style="width:110px">维度</th><th>原生 AVCodec 硬编（实测）</th><th>ArkWeb WebRTC 声明</th></tr></thead>
+  <tbody>
+    <tr><td>Codec</td><td><code>avc1</code></td><td>H264</td></tr>
+    <tr><td>Profile</td><td><strong>High（100）</strong></td><td><strong>Constrained Baseline（66）</strong></td></tr>
+    <tr><td>Level</td><td><strong>5.2</strong> — 正好够 3120×2080</td><td><strong>3.1</strong></td></tr>
+    <tr><td>分辨率</td><td>3120×2080 原生，未缩放</td><td>名义上限 1280×720</td></tr>
+    <tr><td>实测帧率</td><td>27.42 fps</td><td>未测</td></tr>
+    <tr><td>码率</td><td>≈3.26 Mbps</td><td>由浏览器拥塞控制决定</td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <p><strong>原生侧的能力远超 ArkWeb 声明的能力。</strong>这不是性能差异，是两条路的画质上限不同：</p>
+  <ul>
+    <li>要<strong>保住原生 4K</strong> → 必须走 T1，让 pion 直接发原生码流，ArkWeb 只当观看端。</li>
+    <li>要<strong>省掉 libwebrtc / Go 依赖</strong> → 走 T2，接受 1080p 上限，交给浏览器编码器。</li>
+  </ul>
+  <p>换句话说：P0 的收获是「两条路都通」，而不是「只剩一条」。选哪条取决于你对画质的要求。</p>
+</div>
+
+<h2>6. 对三条路线选型的修正</h2>
+<table>
+  <thead><tr><th style="width:150px">路线</th><th style="width:110px">修正前</th><th style="width:110px">修正后</th><th>理由</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>A 纯观众壳</td><td><span class="pill p-ok">2–3 人日</span></td><td><span class="pill p-ok">2–3 人日</span></td>
+      <td>不变。ArkWeb 的 PC 能力已实证可用，接收方向零风险</td>
+    </tr>
+    <tr>
+      <td>B 混合（原生采集 + ArkWeb 传输）</td><td><span class="pill p-mid">20–35 人日</span></td><td><span class="pill p-mid">25–40 人日</span></td>
+      <td>净增 5 人日：<strong>省掉</strong> ArkWeb 本地 HTTPS 服务（secure context 已满足）与 canvas 绘制（<code>MediaStreamTrackGenerator</code> 可用），<strong>增加</strong> VideoFrame 注入管线、降采样、音频 AAC→Opus 转码</td>
+    </tr>
+    <tr>
+      <td>C 全原生（libwebrtc）</td><td><span class="pill p-bad">80+ 人日</span></td><td><span class="pill p-mid">70–85 人日</span></td>
+      <td>略下调：P0 证明了 ArkWeb 可作为「观看端 + 控制通道」的现成实现，T1 只需专注发送端，不必两端都移植</td>
+    </tr>
+  </tbody>
+</table>
+<div class="callout ok">
+  <p><strong>选型建议：仍先走 B，但要先明确画质天花板。</strong>B 能在数周内跑通「鸿蒙发起共享 → 他端观看」，且失败面小——即使注入性能不达标，退路是把已编码码流交给 T1 的 pion 发送端，两段可独立替换。</p><p>但 B 的<strong>画质上限是 1080p</strong>（受 ArkWeb 声明的 Baseline 3.1 与浏览器编码器约束），而原生硬编实测能出 <strong>4K High 5.2 @ 27fps</strong>。如果你的目标是「把这块 3120×2080 的屏幕原样共享出去」，B 做不到，得直接上 T1。这个取舍必须在动手前定，否则会做完 B 再推翻。</p>
+</div>
+
+<h2>7. 探针 A 实测结果</h2>
+<p>文件已取回并解析完毕。核心事实：<strong>采集编码出的 H.264 与 WebRTC 侧声明的 H.264 不是同一档</strong>。</p>
+<table>
+  <thead><tr><th style="width:150px">项目</th><th style="width:280px">实测值</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>容器</td><td><code>mp42</code>（compat: iso2/avc1/mp42）</td><td>标准 MP4，非 fragmented</td></tr>
+    <tr><td>视频 codec</td><td><strong><code>avc1</code></strong></td><td>H.264 —— P0 门槛达成</td></tr>
+    <tr><td>分辨率</td><td><strong>3120 × 2080</strong></td><td>屏幕原生分辨率，未缩放</td></tr>
+    <tr><td>profile</td><td><strong>High（AVCProfileIndication=100）</strong></td><td>不是 Baseline</td></tr>
+    <tr><td>level</td><td><strong>5.2（AVCLevelIndication=52）</strong></td><td>正好覆盖 3120×2080</td></tr>
+    <tr><td>profile-level-id</td><td><code>640034</code></td><td>64 = 100(High)，00 = compat，34 = 52(Level 5.2)</td></tr>
+    <tr><td>NAL 长度前缀</td><td>4 字节（lengthSizeMinusOne=3）</td><td>AVCC 格式，RTP 打包时按长度前缀切分</td></tr>
+    <tr><td>帧数 / 时长</td><td>279 帧 / 10.175 s</td><td><code>stts</code> 精确统计</td></tr>
+    <tr><td>实测帧率</td><td><strong>27.42 fps</strong></td><td>4K 下接近 30 上限，可接受</td></tr>
+    <tr><td>音频</td><td><code>mp4a</code>（AAC-LC）2ch @ 48 kHz，479 帧</td><td>WebRTC 要 Opus，需转码</td></tr>
+    <tr><td>总码率</td><td>≈ 3.26 Mbps</td><td>4,155,010 B / 10.19 s</td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <p><strong>音频这一栏是隐藏坑</strong>：<code>AVScreenCaptureRecorder</code> 固定输出 AAC-LC，而 WebRTC 协商的是 Opus。T2 路线下浏览器拿不到这条音轨（它被封装进 MP4 了），要么改用 <code>OH_AudioCapturer</code> 拿 PCM 自己编 Opus，要么走 T1 在原生侧做 AAC→Opus 转码。原方案里「音频可以完全省掉」的乐观判断，在这一点上不成立。</p>
+</div>
+
+<h2>7.5 像素格式取证：RGBA_8888，stride 12544，26.09 MB 每帧</h2>
+<p>v0.5.1 曾拿到三个互相矛盾的数（<code>stride=12464 &lt; 3120×4</code>、<code>format=875708993</code>、<code>bytes</code> 与 <code>stride×height</code> 不符），当时无法判定格式。v0.6.0 把 <code>OH_NativeBuffer_Config</code> 按 <code>int32_t[5]</code> 裸读打印后，争议彻底关闭：</p>
+<pre>cfg=[3120, 2080, 12, 41, 12544]</pre>
+<table>
+  <thead><tr><th style="width:120px">字段</th><th style="width:110px">实测值</th><th>判定依据</th></tr></thead>
+  <tbody>
+    <tr><td><code>width/height</code></td><td>3120 / 2080</td><td>与 <code>display.getDefaultDisplaySync()</code> 一致，原生分辨率未降采样</td></tr>
+    <tr><td><code>format</code></td><td><strong>12</strong></td><td><code>native_buffer/buffer_common.h</code> 枚举第 13 项 = <code>NATIVEBUFFER_PIXEL_FMT_RGBA_8888</code></td></tr>
+    <tr><td><code>usage</code></td><td>41 = <code>0x29</code></td><td>CPU 读写标志位组合</td></tr>
+    <tr><td><code>stride</code></td><td><strong>12544</strong></td><td><code>3120×4 = 12480</code>，按 <strong>256 字节对齐</strong>上取整 = <code>49×256 = 12544</code>，每行多 64 B padding</td></tr>
+    <tr><td>帧大小</td><td><strong>26,091,520 B</strong></td><td><code>12544×2080 = 24.88 MiB</code>，与 <code>lastBytes</code> 完全吻合</td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <p><strong>这条结论决定了两件事。</strong>一，<code>VideoFrame({format:'RGBA'})</code> 只接受紧凑布局、拒绝自定义 stride，所以 12544 的行 padding <strong>必须重排掉</strong>，不能直接把裸 buffer 交给 ArkWeb。二，RGBA 一帧 26.09 MB，30fps 就是 <strong>782 MB/s</strong> 纯搬运；转成 I420 后只有 9.74 MB/帧，跨语言传递量直接少三分之二，且 WebRTC 编码器本来就要 I420。</p>
+</div>
+<p>附带结论：<code>OH_NativeBuffer_MapPlanes</code> 在本机返回 <code>rc=0</code> 但 <code>planeCount=0</code>，平面查询不可用；不过 <code>format=12</code> 与 <code>stride×height</code> 已完全自洽，不再需要它。三帧连拍的前 64 KiB FNV-1a 校验和 #1≠#2、#1=#3，证明取到的是<strong>活画面</strong>而非静止缓冲。</p>
+
+<h2>8. P1 任务清单（按优先级）</h2>
+<table>
+  <thead><tr><th style="width:44px">#</th><th style="width:230px">任务</th><th style="width:100px">决定什么</th><th>验收判据</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>getUserMedia({audio:true})</code> 真实出流测试</td><td><span class="pill p-ok">最高</span></td><td>能拿到 audio track 且 <code>getSettings()</code> 有 sampleRate ⇒ 音频不必自己编 Opus</td></tr>
+    <tr><td>2</td><td><code>VideoFrame</code> → <code>MediaStreamTrackGenerator</code> 实际出帧（1280×720@30）</td><td><span class="pill p-ok">最高</span></td><td>远端能收到画面、稳定 ≥24fps、单核占用 &lt;60%</td></tr>
+    <tr><td>3</td><td>跨语言传帧成本：NAPI 单帧往返 → 30fps 批量</td><td><span class="pill p-mid">高</span></td><td>720p RGBA 单帧 &lt;3ms 拷贝开销，30fps 不掉帧</td></tr>
+    <tr><td>4</td><td><code>setCodecPreferences</code> 强制 H264 并尝试更高 Level</td><td><span class="pill p-mid">高</span></td><td>answer 里 <code>profile-level-id</code> 能否高于 42001f</td></tr>
+    <tr><td>5</td><td>音频链路定案：AAC-LC 转 Opus vs <code>OH_AudioCapturer</code> 重采</td><td><span class="pill p-mid">高</span></td><td>两条路各自的 CPU 与延迟；确定后不再摇摆</td></tr>
+    <tr><td>6</td><td>接 piik 服务端做真实互通（不做本地回环）</td><td><span class="pill p-mid">高</span></td><td>鸿蒙端发起 → 浏览器端看到画面，SFU 7882 / WS 8787 穿透正常</td></tr>
+    <tr><td>7</td><td><code>getDisplayMedia</code> 试探</td><td><span class="pill p-low">中</span></td><td>若可用，整个 AVScreenCapture 层可省掉，是最省事的意外路径</td></tr>
+  </tbody>
+</table>
+
+<h2>9. 诚实标注：仍未验证的项</h2>
+<ul>
+  <li><strong>后台存活</strong>：<code>backgroundModes: ["audioRecording"]</code> 已声明，但未验证切到后台后采集是否继续。实测中切走确实继续录了（10s 文件完整），可视为<strong>初步通过</strong>。</li>
+  <li><strong>长稳</strong>：单次 10s 录制不足以判断内存/热稳定性，需要 10 分钟压测。</li>
+  <li><strong>能耗</strong>：4K@27fps 的功耗未测，这是移动端能否接受的关键。</li>
+  <li><strong>VideoFrame 写入后远端是否真能解出画面</strong>：v0.3.1 只验到 <code>write-ok</code> + <code>createOffer</code> 含 m=video，未做端到端收流。</li>
+  <li><strong>High 5.2 的对端兼容性</strong>：pion 只打包不解码，理论上无碍；但接收端浏览器能否实时解 3120×2080 High 5.2 未实测。</li>
+</ul>
+
+<footer>
+  <p>证据来源：探针工程 <code>piik-probe/</code>（当前 <code>v0.7.0</code>，HAP 1,772,186 B，sha256 <code>13b603b5…aa17fc8</code>；历史 <code>v0.3.1</code> 为 <code>de34a390…ebdb73</code>）；<code>capability.json</code>（含 ArkWeb 全量 19 项能力位 + SDP）；<code>probe-a.mp4</code>（4,155,010 B，由 <code>tools/mp4_probe.py</code> 纯 Python 解析）。§7.5 的格式结论来自 <code>OH_NativeBuffer_Config</code> 的 <code>int32_t[5]</code> 裸读，字段名对照 <code>native_buffer/buffer_common.h</code> 枚举表。所有能力位均为页内 <code>typeof</code> 实测，非文档推断。</p>
+</footer>
+
+</div>
+</body>
+</html>

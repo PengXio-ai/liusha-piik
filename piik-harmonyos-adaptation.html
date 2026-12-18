@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piik × HarmonyOS NEXT 适配方案（架构分析 · 改造清单 · 实施步骤 · 验证）</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#14181f; --ink-2:#3d4655; --ink-3:#6b7684;
+    --line:#e3e7ee; --line-2:#cfd6e2;
+    --brand:#1f5fd0; --brand-soft:#eaf1fe;
+    --ok:#0e7c4a; --ok-soft:#e6f5ee;
+    --warn:#a86200; --warn-soft:#fdf1df;
+    --bad:#b32d2d; --bad-soft:#fceceb;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.72 -apple-system,"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 28px 96px}
+  header.hero{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:30px 32px;margin-bottom:26px}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);font-weight:700}
+  h1{font-size:27px;line-height:1.3;margin:10px 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--ink-3);font-size:13.5px;margin:0}
+  .tags{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+  .tag{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--brand-soft);color:var(--brand);border:1px solid #d3e2fb}
+  h2{font-size:19px;margin:44px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  h3{font-size:15.5px;margin:26px 0 8px}
+  h4{font-size:14px;margin:18px 0 6px;color:var(--ink-2)}
+  p{margin:9px 0}
+  ul,ol{margin:8px 0 8px;padding-left:22px}
+  li{margin:4px 0}
+  code{font-family:var(--mono);font-size:12.5px;background:#f1f3f7;border:1px solid var(--line);
+    padding:1px 5px;border-radius:4px;color:#243043;word-break:break-word}
+  pre{background:#12161d;color:#dfe6ef;padding:14px 16px;border-radius:10px;overflow:auto;
+    font-family:var(--mono);font-size:12.5px;line-height:1.62;margin:12px 0}
+  pre code{background:none;border:none;color:inherit;padding:0}
+  .cmt{color:#7c8b9f}
+  .str{color:#9bd88f}.kw{color:#7cb8ff}.num{color:#ffbe76}
+  table{width:100%;border-collapse:collapse;margin:12px 0;background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px}
+  th{background:#f3f5f9;text-align:left;font-weight:700;color:var(--ink-2);padding:9px 11px;border-bottom:1px solid var(--line-2);white-space:nowrap}
+  td{padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  tr:last-child td{border-bottom:none}
+  td code{font-size:11.8px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:14px 0}
+  .grid{display:grid;gap:14px}
+  .g2{grid-template-columns:1fr 1fr}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  @media(max-width:760px){.g2,.g3{grid-template-columns:1fr}}
+  .badge{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 8px;border-radius:99px;white-space:nowrap}
+  .b-ok{background:var(--ok-soft);color:var(--ok)}
+  .b-warn{background:var(--warn-soft);color:var(--warn)}
+  .b-bad{background:var(--bad-soft);color:var(--bad)}
+  .b-info{background:var(--brand-soft);color:var(--brand)}
+  .callout{border-left:3px solid var(--brand);background:var(--brand-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0;font-size:13.5px}
+  .callout.warn{border-color:#e0a02a;background:var(--warn-soft)}
+  .callout.bad{border-color:#d4534f;background:var(--bad-soft)}
+  .callout.ok{border-color:#2f9d6b;background:var(--ok-soft)}
+  .toc{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:8px;font-size:13.5px;columns:2;column-gap:32px}
+  .toc a{color:var(--ink-2);text-decoration:none;display:block;padding:2px 0;break-inside:avoid}
+  .toc a:hover{color:var(--brand)}
+  .toc b{display:block;color:var(--ink);margin-bottom:6px;column-span:all;font-size:13px;letter-spacing:.04em}
+  .muted{color:var(--ink-3);font-size:13px}
+  .kpi{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .kpi div{background:#f5f7fb;border:1px solid var(--line);border-radius:9px;padding:8px 12px;font-size:12.5px;color:var(--ink-2)}
+  .kpi b{color:var(--ink);font-size:14px;display:block}
+  figure{margin:16px 0}
+  figcaption{font-size:12.5px;color:var(--ink-3);margin-top:8px;text-align:center}
+  .footnotes{font-size:12.5px;color:var(--ink-3)}
+  .footnotes li{margin:5px 0}
+  hr{border:none;border-top:1px solid var(--line);margin:34px 0}
+  .step{display:flex;gap:14px;margin:16px 0}
+  .step .n{flex:0 0 30px;height:30px;border-radius:8px;background:var(--brand);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+  .step .body{flex:1;min-width:0}
+  .step .body h3{margin:2px 0 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker">Adaptation Blueprint · v1</div>
+  <h1>Piik → HarmonyOS NEXT（API 26 / MatePad Edge）适配方案</h1>
+  <p class="sub">架构拆解 · 不兼容点分析 · 模块级改造清单 · 分阶段实施 · 可执行验证方法</p>
+  <div class="tags">
+    <span class="tag">MIT</span>
+    <span class="tag">TypeScript + Go</span>
+    <span class="tag">WebRTC / pion / LiveKit SFU</span>
+    <span class="tag">ArkTS · ArkWeb · AVScreenCapture · AVCodec · NAPI</span>
+    <span class="tag">基线：main @ 2026-11-09</span>
+  </div>
+  <div class="kpi">
+    <div><b>0 行</b>服务端改动（Go 侧全复用）</div>
+    <div><b>3 个</b>必须重写的原生模块</div>
+    <div><b>2 条</b>可行传输路线（1 条为 PoC 级风险）</div>
+    <div><b>P0–P5</b>六阶段，每阶段有硬验收门槛</div>
+  </div>
+</header>
+
+<div class="toc">
+  <b>目录</b>
+  <a href="#s1">1. 结论摘要（先看这个）</a>
+  <a href="#s2">2. 事实基线：这个项目到底是什么</a>
+  <a href="#s3">3. 架构总览与运行时数据流</a>
+  <a href="#s4">4. 模块清单与鸿蒙复用度评级</a>
+  <a href="#s5">5. 与鸿蒙不兼容的关键部分（逐条）</a>
+  <a href="#s6">6. 适配方案：三条路线与选型</a>
+  <a href="#s7">7. 模块级改造清单（复用/重写/新增）</a>
+  <a href="#s8">8. 实施步骤 P0–P5</a>
+  <a href="#s9">9. 关键代码骨架</a>
+  <a href="#s10">10. 风险登记表</a>
+  <a href="#s11">11. 验证方法（含验收指标）</a>
+  <a href="#s12">12. 参考与未决项</a>
+</div>
+
+<!-- ============ 1 ============ -->
+<h2 id="s1">1. 结论摘要</h2>
+
+<div class="callout ok">
+<b>一句话结论：</b>Piik 的「服务端 + Web UI」可以近乎零改造地复用，真正要重写的是<b>设备端原生采集层</b>与<b>设备端 WebRTC 端点</b>——因为鸿蒙既没有 <code>getDisplayMedia</code> 系桌面采集 API，也没有官方 ArkTS WebRTC 实现。
+</div>
+
+<div class="grid g3">
+  <div class="card">
+    <span class="badge b-ok">直接复用</span>
+    <h4 style="margin-top:8px">Go 服务端（Site）</h4>
+    <p class="muted" style="margin:0">信令 WS、房间/权限、STUN、嵌入式 SFU（LiveKit）、SQLite、Web 静态资源。跑在 Linux/Docker，与鸿蒙端只通过网络协议交互。<b>0 改动。</b></p>
+  </div>
+  <div class="card">
+    <span class="badge b-ok">几乎复用</span>
+    <h4 style="margin-top:8px">React Web UI（观众页 + 房主页）</h4>
+    <p class="muted" style="margin:0">React 19 + Vite 产物是纯静态资源，用 ArkWeb <code>Web</code> 组件加载即可。前提是 ArkWeb 内核的 WebRTC/WebCodecs 能力经 PoC 证实（见 R2）。</p>
+  </div>
+  <div class="card">
+    <span class="badge b-bad">必须重写</span>
+    <h4 style="margin-top:8px">原生采集/编码/媒体端点</h4>
+    <p class="muted" style="margin:0">Windows(DXGI+C++)、macOS(ScreenCaptureKit+Swift)、Linux(PipeWire+C)、Android(MediaProjection+MediaCodec+gomobile Go) 四条实现，鸿蒙一条都不通用。需以 AVScreenCapture + AVCodec + NAPI 重做。</p>
+  </div>
+</div>
+
+<h3>推荐路线（详见第 6 节）</h3>
+<table>
+<tr><th style="width:88px">层</th><th>选型</th><th style="width:150px">理由</th></tr>
+<tr><td>UI</td><td>ArkWeb 加载 Piik 官方 Web 客户端（自建 Site 提供 HTTPS），仅用 ArkTS 包一层壳 + 原生桥</td><td>复用 2.2MB 的既有产品级 UI，避免重写 20 个页面</td></tr>
+<tr><td>采集</td><td><code>OH_AVScreenCapture</code>（主屏/指定窗口）+ 系统授权弹窗 + 长时任务</td><td>唯一官方屏幕采集通道，支持 Surface 直出</td></tr>
+<tr><td>编码</td><td>AVCodec <code>OH_VideoEncoder</code>，Surface 零拷贝输入，H.264 硬编</td><td>官方 <em>Surface 模式录屏编码</em> 路径，延迟/功耗最优</td></tr>
+<tr><td>音频</td><td><code>OH_AudioCapturer</code> 取 PCM → libopus（交叉编译进 .so）</td><td>WebRTC 只协商 Opus/G.711；AVScreenCapture 只出 AAC，不可直通</td></tr>
+<tr><td>传输</td><td><b>首选</b>：libwebrtc ONF 移植（<code>target_os="ohos"</code>）；<b>备选</b>：ArkWeb 内 <code>RTCPeerConnection</code> + WebCodecs 注入原生帧</td><td>鸿蒙无 ArkTS WebRTC API；Pion/Go 路线（C 方案）风险最高，仅作 PoC</td></tr>
+</table>
+
+<div class="callout warn">
+<b>必须先做的判断：</b>本项目对鸿蒙的成败不取决于代码量，而取决于两个前置事实——<b>(1)</b> 三方应用能否调用 AVScreenCapture 并稳定拿到 Surface 帧；<b>(2)</b> ArkWeb 是否具备 <code>RTCPeerConnection</code> + WebCodecs/Insertable-Streams。二者任一为否，工期与路线都要变。因此方案的第一步是 <b>P0 探针</b>（半天，两个独立 demo），先付钱再开工。
+</div>
+
+<!-- ============ 2 ============ -->
+<h2 id="s2">2. 事实基线：这个项目到底是什么</h2>
+
+<p>以下均为仓库源码/文档直读结果，非推测。项目：<code>github.com/TNTcraftHIM/Piik</code>（MIT），定位「朋友间私密屏幕共享，1 房主 + ≤20 观众，观众浏览器零安装」。</p>
+
+<table>
+<tr><th style="width:150px">维度</th><th>事实</th><th style="width:210px">证据（仓库路径）</th></tr>
+<tr><td>语言构成</td><td>Go 1.27.4（服务端 + 桌面 App 宿主 + 媒体栈）+ TypeScript（Web 客户端）+ 各平台原生采集（C / C++ / Swift / Java）</td><td><code>go.mod</code>、<code>package.json</code>、<code>native/capture/*</code></td></tr>
+<tr><td>Web 前端</td><td>React 19.2 + Vite 8.2 + zod 4 校验，TS ~6.0，产物打入服务端 <code>internal/server/webassets/dist</code></td><td><code>package.json</code>、<code>vite.config.ts</code></td></tr>
+<tr><td>实时媒体</td><td><code>pion/webrtc v4</code>、<code>pion/ice</code>、<code>pion/stun</code>、<code>pion/turn</code>、<code>rtp/rtcp/srtp</code>；可选嵌入式 SFU = <code>livekit-server</code></td><td><code>go.mod</code>、<code>internal/media/forwarding</code></td></tr>
+<tr><td>编解码</td><td>视频 H.264（硬编优先）/ VP8（软编）；音频 Opus（<code>thesyncim/gopus</code>）</td><td><code>internal/app/nativeaudio</code>、<code>src/client/native/wire.ts</code></td></tr>
+<tr><td>信令</td><td>WebSocket（<code>coder/websocket</code>），JSON + zod schema，路由集中在 <code>internal/server/signal</code></td><td><code>internal/server/{room,route,signal,sfu}</code></td></tr>
+<tr><td>存储</td><td>SQLite（<code>modernc.org/sqlite</code>，纯 Go 无 CGO），房间数据落地</td><td><code>go.mod</code>、<code>docs/operations/self-hosting.md</code></td></tr>
+<tr><td>桌面 App 形态</td><td><b>不是 Electron/Tauri</b>：Go 程序起本地 HTTP(S) 服务 + 打开<b>系统浏览器</b>作为 UI；原生采集进程由 App 拉起</td><td><code>cmd/piik-app/README.md</code>、<code>internal/app/browser/open.go</code></td></tr>
+<tr><td>移动端形态</td><td>Android：Java 前台 Service（MediaProjection）+ <b>gomobile bind 的 Go runtime</b> 承担房间/媒体路由；UI 仍是系统浏览器</td><td><code>mobile/README.md</code>、<code>mobile/bridge/*.go</code></td></tr>
+<tr><td>端口</td><td>HTTP/WS <code>8787</code>；STUN UDP <code>3478</code>（App Local 复用同号 UDP）；SFU <code>7882</code>；原生桥为 loopback 上的<b>临时端口</b></td><td><code>docs/standards/configuration.md</code></td></tr>
+<tr><td>原生桥协议</td><td>WebSocket 子协议 <code>piik-client-v10</code>，<code>protocol: 10</code>，请求/响应 + 事件（源码列举、共享启停、offer/answer、ICE、punch 预测、麦克风枚举等）</td><td><code>src/client/native/wire.ts</code>、<code>internal/app/loopback/protocol.go</code></td></tr>
+</table>
+
+<div class="callout">
+<b>关键认知（决定适配策略）：</b>Piik 的「谁在编码/谁在做 WebRTC」是分离的。<b>Web 页面不是媒体源</b>——浏览器端的 <code>RTCPeerConnection</code> 只负责本地预览（<code>NativeMediaBridge.stream</code>）；真正的发送端是 <b>Go/pion 侧的原生 edge</b>（<code>internal/app/nativehost</code>、<code>mediaedge</code>、<code>nativeviewer</code>），其输入是设备原生采集+编码后的 ES 帧。所以「换掉浏览器」并不能解决问题，<b>要换掉的是那个 Go 媒体端点</b>。
+</div>
+
+<!-- ============ 3 ============ -->
+<h2 id="s3">3. 架构总览与运行时数据流</h2>
+
+<figure>
+<svg viewBox="0 0 1000 470" width="100%" role="img" aria-label="Piik 架构分层与鸿蒙替换点">
+  <defs>
+    <marker id="ar" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 z" fill="#6b7684"/>
+    </marker>
+    <marker id="arR" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+      <path d="M0,0 L7,3 L0,6 z" fill="#b32d2d"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="470" fill="#ffffff"/>
+  <text x="20" y="26" font-size="12" fill="#6b7684" font-family="sans-serif">Piik 原始架构 · 红色为鸿蒙端需替换/新增的部件</text>
+
+  <!-- 服务端 -->
+  <rect x="20" y="48" width="300" height="180" rx="10" fill="#f5f7fb" stroke="#cfd6e2"/>
+  <text x="36" y="70" font-size="13" font-weight="700" fill="#14181f" font-family="sans-serif">Piik Server（Go，Linux/Docker）</text>
+  <rect x="36" y="82" width="128" height="30" rx="6" fill="#eaf1fe" stroke="#d3e2fb"/>
+  <text x="48" y="102" font-size="11.5" fill="#1f5fd0" font-family="sans-serif">HTTP :8787 / Web UI</text>
+  <rect x="172" y="82" width="132" height="30" rx="6" fill="#eaf1fe" stroke="#d3e2fb"/>
+  <text x="184" y="102" font-size="11.5" fill="#1f5fd0" font-family="sans-serif">WS 信令 / 房间</text>
+  <rect x="36" y="120" width="128" height="30" rx="6" fill="#eaf1fe" stroke="#d3e2fb"/>
+  <text x="48" y="140" font-size="11.5" fill="#1f5fd0" font-family="sans-serif">STUN UDP :3478</text>
+  <rect x="172" y="120" width="132" height="30" rx="6" fill="#eaf1fe" stroke="#d3e2fb"/>
+  <text x="184" y="140" font-size="11.5" fill="#1f5fd0" font-family="sans-serif">SFU UDP :7882</text>
+  <rect x="36" y="158" width="268" height="26" rx="6" fill="#ffffff" stroke="#e3e7ee"/>
+  <text x="48" y="176" font-size="11.5" fill="#3d4655" font-family="sans-serif">SQLite（房间/权限令牌）</text>
+  <text x="36" y="208" font-size="11" fill="#0e7c4a" font-family="sans-serif">✓ 鸿蒙适配中 100% 复用，不改一行</text>
+
+  <!-- 房主设备 -->
+  <rect x="360" y="48" width="290" height="290" rx="10" fill="#fbfcfe" stroke="#cfd6e2"/>
+  <text x="376" y="70" font-size="13" font-weight="700" fill="#14181f" font-family="sans-serif">房主设备（Host）</text>
+  <rect x="376" y="84" width="118" height="34" rx="6" fill="#e6f5ee" stroke="#c7e6d6"/>
+  <text x="388" y="105" font-size="11.5" fill="#0e7c4a" font-family="sans-serif">系统浏览器 / ArkWeb</text>
+  <rect x="378" y="126" width="114" height="18" fill="none"/>
+  <text x="378" y="139" font-size="10.5" fill="#6b7684" font-family="sans-serif">→ 仅预览 + 控制</text>
+
+  <rect x="376" y="152" width="118" height="34" rx="6" fill="#fceceb" stroke="#f0c9c7"/>
+  <text x="388" y="173" font-size="11.5" fill="#b32d2d" font-family="sans-serif">原生采集+编码</text>
+  <rect x="376" y="192" width="118" height="18" fill="none"/>
+  <text x="378" y="205" font-size="10.5" fill="#6b7684" font-family="sans-serif">DXGI / SCK / PipeWire</text>
+
+  <rect x="376" y="220" width="118" height="34" rx="6" fill="#fceceb" stroke="#f0c9c7"/>
+  <text x="388" y="241" font-size="11.5" fill="#b32d2d" font-family="sans-serif">Go/pion 媒体端点</text>
+  <rect x="376" y="260" width="118" height="18" fill="none"/>
+  <text x="378" y="273" font-size="10.5" fill="#6b7684" font-family="sans-serif">RTP 打包 / ICE</text>
+
+  <rect x="512" y="152" width="120" height="102" rx="6" fill="#ffffff" stroke="#d3e2fb"/>
+  <text x="524" y="172" font-size="11.5" fill="#1f5fd0" font-family="sans-serif">loopback WS</text>
+  <text x="524" y="190" font-size="10.5" fill="#6b7684" font-family="sans-serif">piik-client-v10</text>
+  <text x="524" y="208" font-size="10.5" fill="#6b7684" font-family="sans-serif">源列表/启停/</text>
+  <text x="524" y="224" font-size="10.5" fill="#6b7684" font-family="sans-serif">offer·answer/ICE</text>
+  <text x="524" y="244" font-size="10.5" fill="#6b7684" font-family="sans-serif">JSON + zod</text>
+
+  <!-- 观众 -->
+  <rect x="700" y="48" width="280" height="180" rx="10" fill="#f5f7fb" stroke="#cfd6e2"/>
+  <text x="716" y="70" font-size="13" font-weight="700" fill="#14181f" font-family="sans-serif">观众（任意浏览器，零安装）</text>
+  <rect x="716" y="82" width="248" height="30" rx="6" fill="#eaf1fe" stroke="#d3e2fb"/>
+  <text x="728" y="102" font-size="11.5" fill="#1f5fd0" font-family="sans-serif">RTCPeerConnection（原生浏览器栈）</text>
+  <rect x="716" y="120" width="248" height="30" rx="6" fill="#eaf1fe" stroke="#d3e2fb"/>
+  <text x="728" y="140" font-size="11.5" fill="#1f5fd0" font-family="sans-serif">decode H.264/VP8 + Opus 播放</text>
+  <rect x="716" y="158" width="248" height="26" rx="6" fill="#ffffff" stroke="#e3e7ee"/>
+  <text x="728" y="176" font-size="11.5" fill="#3d4655" font-family="sans-serif">观众也可中继（receive+re-encode）</text>
+  <text x="716" y="208" font-size="11" fill="#0e7c4a" font-family="sans-serif">✓ 完全不用动（鸿蒙侧只做观众时即此路径）</text>
+
+  <!-- 箭头 -->
+  <line x1="320" y1="97" x2="374" y2="101" stroke="#6b7684" stroke-width="1.4" marker-end="url(#ar)"/>
+  <line x1="320" y1="136" x2="698" y2="100" stroke="#6b7684" stroke-width="1.4" marker-end="url(#ar)" stroke-dasharray="4 3"/>
+  <line x1="494" y1="186" x2="494" y2="218" stroke="#6b7684" stroke-width="1.4" marker-end="url(#ar)"/>
+  <line x1="512" y1="237" x2="498" y2="237" stroke="#6b7684" stroke-width="1.4" marker-end="url(#ar)"/>
+  <path d="M494,152 L494,144 L512,144" fill="none" stroke="#6b7684" stroke-width="1.4" marker-end="url(#ar)"/>
+  <path d="M634,190 L690,190 L690,140" fill="none" stroke="#6b7684" stroke-width="1.4" marker-end="url(#ar)" stroke-dasharray="4 3"/>
+
+  <!-- 鸿蒙替换区 -->
+  <rect x="20" y="356" width="960" height="92" rx="10" fill="#fffaf3" stroke="#f0dcb8"/>
+  <text x="36" y="378" font-size="12.5" font-weight="700" fill="#a86200" font-family="sans-serif">鸿蒙替换映射</text>
+  <text x="36" y="400" font-size="11.5" fill="#3d4655" font-family="sans-serif">① 采集：AVScreenCapture（主屏/指定窗口，系统授权弹窗）　② 编码：AVCodec OH_VideoEncoder（Surface 零拷贝，H.264）</text>
+  <text x="36" y="420" font-size="11.5" fill="#3d4655" font-family="sans-serif">③ 音频：OH_AudioCapturer→PCM→libopus（内录仅 AAC，需转码）　④ 媒体端点：libwebrtc(ohos) 或 ArkWeb RTCPeerConnection</text>
+  <text x="36" y="440" font-size="11.5" fill="#3d4655" font-family="sans-serif">⑤ 桥：NAPI + 自建 loopback WebSocket（ArkTS TCP Server 手写 RFC6455，或 C++ uWebSockets）　⑥ UI：ArkWeb 加载自建 Site</text>
+</svg>
+<figcaption>图 1　Piik 三层结构（Server / Host 设备 / Viewer）与鸿蒙端替换点。协议边界不变，替换的是 Host 设备侧的三个原生件。</figcaption>
+</figure>
+
+<h3>一次完整分享的时序（关键路径）</h3>
+<ol>
+<li>房主在网页点「开始共享」→ 页面通过 loopback WS 调 <code>sources</code> 拿源列表 → <code>share-start</code> 指定 <code>captureTarget</code>（window/display/picker）与编码器。</li>
+<li>原生侧启动采集→编码，产出 ES 帧；<code>internal/app/nativehost</code> 拿帧做 RTP 打包（H.264 packetizer：<code>internal/media/encoded/packetizer.go</code>）。</li>
+<li>页面把信令（<code>SignalPayload</code>：offer/answer/ICE/route policy）转给原生 edge（<code>native-sender-edge.ts</code> → WS → <code>internal/app/nativecontrol</code>）。</li>
+<li>ICE 打通后原生侧直接向观众发 RTP；观众浏览器解码播放。若 P2P 失败且 Site 开了 SFU，则改由服务端 LiveKit 转发。</li>
+<li>观众可向上游申请中继（receive+re-encode 给自己的下游），容量受服务端「媒体副本上限」约束（默认 2，可 1–3 / 房间默认最多 20）。</li>
+</ol>
+
+<div class="callout">
+<b>适配含义：</b>协议（WS 子协议 10、信令 JSON、SDP 语义、ICE 策略）都已稳定且被 zod 严格校验。<b>我们只要在鸿蒙端「扮演第 4 条的实现」</b>——把 882 行 nativehost + pion 的能力，用鸿蒙原生栈等价实现，页面代码无需修改。这是本方案成本可控的根本原因。
+</div>
+
+<!-- ============ 4 ============ -->
+<h2 id="s4">4. 模块清单与鸿蒙复用度评级</h2>
+
+<table>
+<tr><th style="width:230px">模块（仓库路径）</th><th style="width:96px">语言</th><th>职责</th><th style="width:112px">鸿蒙复用度</th></tr>
+<tr><td><code>cmd/piik-server</code> + <code>internal/server/{room,route,signal,sfu,stun,config,protocol,webassets}</code></td><td>Go</td><td>站点：HTTP/WS、房间与权限、路由策略、STUN、嵌入式 SFU、静态资源</td><td><span class="badge b-ok">100% 复用</span></td></tr>
+<tr><td><code>internal/media/forwarding</code> + <code>internal/media/encoded</code></td><td>Go</td><td>服务端媒体转发、RTP/RTCP、H.264 packetizer、码率与恢复</td><td><span class="badge b-ok">100% 复用</span></td></tr>
+<tr><td><code>src/client/**</code>（React UI、webrtc 协商、locales、styles）</td><td>TS</td><td>房主/观众页面、播放器、聊天、语音、拓扑视图、远控面板</td><td><span class="badge b-ok">静态复用</span> <span class="muted">（ArkWeb 加载）</span></td></tr>
+<tr><td><code>src/shared/{protocol,room-interactions,nat-candidate}</code></td><td>TS</td><td>与原生桥共享的 zod schema 与类型</td><td><span class="badge b-ok">复用</span></td></tr>
+<tr><td><code>src/client/native/*</code>（wire/client/native-sender-edge/media-bridge）</td><td>TS</td><td>与原生端对话的桥客户端（协议 + zod 校验）</td><td><span class="badge b-ok">复用</span> <span class="muted">（只要服务端行为对齐）</span></td></tr>
+<tr><td><code>internal/app/{mediaedge,nativehost,nativeviewer,nativecontrol,remoteinput,portmapping,publictunnel,launcher,loopback}</code></td><td>Go</td><td>设备端媒体端点、ICE 打孔、远控注入、NAT 映射、隧道、本地站点、loopback 服务</td><td><span class="badge b-bad">不可用</span> 需等价重写</td></tr>
+<tr><td><code>native/capture/windows|darwin|linux</code></td><td>C/C++/Swift</td><td>DXGI/WGC、ScreenCaptureKit、PipeWire portal 采集 + 平台编码器</td><td><span class="badge b-bad">不可用</span> 换 AVScreenCapture</td></tr>
+<tr><td><code>mobile/android/**</code> + <code>mobile/bridge</code></td><td>Java/Go</td><td>MediaProjection 前台服务 + gomobile Go runtime</td><td><span class="badge b-warn">仅作参考</span> 结构同构，代码不可用</td></tr>
+<tr><td><code>scripts/*-gate.ts</code> + <code>tests/*</code></td><td>TS/Go</td><td>200+ 用例与「网关」（媒体生命周期、链路、编解码证据、SFU 准入…）</td><td><span class="badge b-ok">复用</span> 作为回归基线</td></tr>
+</table>
+
+<div class="callout warn">
+<b>最容易被低估的坑：</b><code>internal/app</code> 有 1300KB 源码，其中 <code>mediaedge</code>（打孔/中继/质量自适应/STUN 预测）、<code>remoteinput</code>（键鼠/手柄注入 + 加密通道）体量远超「采集」本身。<b>首版务必砍掉远控与中继</b>，只做「房主单向上行 + 观众下行」，否则工期不可控。
+</div>
+
+<!-- ============ 5 ============ -->
+<h2 id="s5">5. 与鸿蒙不兼容的关键部分（逐条）</h2>
+
+<table>
+<tr><th style="width:130px">不兼容面</th><th>原实现</th><th>鸿蒙现实</th><th style="width:86px">影响</th></tr>
+<tr>
+  <td>① 屏幕采集</td>
+  <td>浏览器 <code>getDisplayMedia</code>；桌面端各平台原生 API</td>
+  <td>无 <code>getDisplayMedia</code>。三方应用唯一通道是 <code>OH_AVScreenCapture_*</code>（C API，支持主屏/指定屏幕/指定窗口，输出「文件」或「原始码流」，并可 <code>StartScreenCaptureWithSurface</code> 直连编码器）</td>
+  <td><span class="badge b-bad">高</span></td>
+</tr>
+<tr>
+  <td>② 视频编码</td>
+  <td>Windows MF/D3D11、macOS VideoToolbox、Android MediaCodec；软编 VP8</td>
+  <td>AVCodec <code>OH_VideoEncoder_*</code>，<code>OH_VideoEncoder_GetSurface</code> 拿 NativeWindow，硬编 <b>H.264 / HEVC</b>；<b>无 VP8</b></td>
+  <td><span class="badge b-warn">中</span>（协议已支持 h264 单选）</td>
+</tr>
+<tr>
+  <td>③ 音频</td>
+  <td>WebAudio/Opus；桌面端 nativeaudio 用 <code>gopus</code></td>
+  <td><code>OH_AudioCapturer</code> 出 PCM；AVScreenCapture 的音频只出 <b>AAC-LC</b>（mic <code>OH_MIC</code> + 内录 <code>OH_ALL_PLAYBACK</code>）。WebRTC 只能协商 Opus/G.711 → <b>必须接 libopus</b>；系统内录的 AAC 需先解码再转 Opus</td>
+  <td><span class="badge b-bad">高</span></td>
+</tr>
+<tr>
+  <td>④ WebRTC 栈</td>
+  <td>服务端/设备端 pion（Go）；观众端浏览器原生栈</td>
+  <td>ArkTS <b>无官方 WebRTC API</b>；ArkWeb 内核能力需实测；NDK 侧需自行移植 libwebrtc</td>
+  <td><span class="badge b-bad">最高</span></td>
+</tr>
+<tr>
+  <td>⑤ Go 运行时</td>
+  <td>桌面端单文件二进制；Android 用 <code>gomobile bind</code> + <code>gobind</code></td>
+  <td>Go 无 <code>GOOS=ohos</code> 官方目标；HAP 沙箱不提供 <code>exec</code> 任意二进制的通道。理论可试 <code>GOOS=linux GOARCH=arm64 CGO_ENABLED=0</code> 静态 .so + NAPI 加载（pion 是纯 Go），但 runtime 线程/信号/网络栈在 OHOS 上的行为未验证</td>
+  <td><span class="badge b-bad">高</span></td>
+</tr>
+<tr>
+  <td>⑥ 权限模型</td>
+  <td>浏览器权限弹窗 / 各 OS ACL</td>
+  <td>屏幕采集走<b>系统级授权弹窗</b>（应用主动触发，用户确认）；麦克风需 <code>ohos.permission.MICROPHONE</code>（user_grant）；免隐私提示的 <code>CUSTOM_SCREEN_RECORDING</code> 属<b>受限开放权限</b>，三方基本拿不到</td>
+  <td><span class="badge b-warn">中</span></td>
+</tr>
+<tr>
+  <td>⑦ 后台存活</td>
+  <td>前台服务/常驻进程 + 终端窗口</td>
+  <td>必须 <code>backgroundTaskManager.startBackgroundRunning</code>（长时任务）+ <code>backgroundModes</code> 声明 + 常驻通知；用户可从胶囊随时中断采集（需处理 <code>SCREENCAPTURE_STATE_STOPPED_BY_USER</code>）</td>
+  <td><span class="badge b-warn">中</span></td>
+</tr>
+<tr>
+  <td>⑧ 网络与自托管能力</td>
+  <td>本地 HTTPS 自签证书 + Cloudflare Tunnel 侧车 + NAT-PMP/UPnP + mDNS 发现</td>
+  <td>不能 <code>exec</code> 侧车二进制（cloudflared 不可用）；自签证书在 ArkWeb 里会被拦；端口映射/组播受沙箱限制</td>
+  <td><span class="badge b-warn">中</span>（可绕过）</td>
+</tr>
+<tr>
+  <td>⑨ UI 框架</td>
+  <td>React DOM + CSS（含 PiP、弹幕、拓扑图）</td>
+  <td>ArkUI 重写代价极高；ArkWeb 加载现成站点是正解，但 <b>Document PiP / 部分 Web API 可能缺失</b>，需降级</td>
+  <td><span class="badge b-ok">低</span>（走 WebView）</td>
+</tr>
+<tr>
+  <td>⑩ 远程控制</td>
+  <td>Windows SendInput / macOS CGEvent / Linux uinput 注入 + 加密信道</td>
+  <td>鸿蒙不可能向其它应用注入键鼠（安全模型禁止）。<b>鸿蒙只能「被看」，不能「被控」，也不能「控别人」</b></td>
+  <td><span class="badge b-warn">功能裁剪</span></td>
+</tr>
+</table>
+
+<h3>5.1 采集：为什么必须走 Native 而不是 ArkTS</h3>
+<ul>
+<li>官方给三方暴露的是 C API（<code>native_avscreen_capture.h</code>）与 ArkTS 的 <code>AVScreenCaptureRecorder</code>；后者面向「录到文件」，<b>不能把码流交给我们</b>。</li>
+<li>要拿实时帧，只有两条：<code>dataType = OH_ORIGINAL_STREAM</code> 走回调拿 ES；或用 <code>OH_AVScreenCapture_StartScreenCaptureWithSurface(capture, encoderWindow)</code> 把画面直接推进编码器 Surface（推荐，零拷贝、无 JS 参与）。</li>
+<li>采集必须与长时任务绑定：<code>OH_AVScreenCapture_SetMicrophoneEnabled</code> 开麦时需 <code>MICROPHONE</code> 权限 + 长时任务，否则后台被挂起、画面冻结。</li>
+</ul>
+
+<h3>5.2 编码：Surface 模式是唯一正解</h3>
+<pre><code><span class="cmt">// 官方路径（HarmonyOS「基于 Surface 模式进行视频编码」）：</span>
+<span class="cmt">// 1) 建编码器 → 2) 取 NativeWindow → 3) 把 window 交给 AVScreenCapture → 4) 编码器输出回调拿 ES</span>
+OH_VideoEncoder_CreateByMime(<span class="str">"video/avc"</span>)            <span class="cmt">// H.264；HEVC 用 "video/hevc"</span>
+OH_VideoEncoder_Configure(enc, fmt)                     <span class="cmt">// W/H/FPS/BITRATE/PIXEL_FORMAT</span>
+OH_VideoEncoder_GetSurface(enc, &amp;window)                <span class="cmt">// 拿到生产者 Surface</span>
+OH_VideoEncoder_RegisterCallback(enc, {OnNewOutputBuffer, ...}, ctx)
+OH_VideoEncoder_Prepare(enc); OH_VideoEncoder_Start(enc)
+OH_AVScreenCapture_StartScreenCaptureWithSurface(cap, window)  <span class="cmt">// 关键一步</span></code></pre>
+<p>输出是 Annex-B 或 AVCC 格式的 NAL 单元流。<b>Piik 的 packetizer 期望的输入形态要核对</b>（<code>internal/media/encoded/h264.go</code>）：需要 SPS/PPS 的带内插入策略与帧边界（<code>OH_MD_KEY_CODEC_CONFIG</code> 可取 SPS/PPS），否则观众端解码器起不来——这是最常见的「连接成功但黑屏」原因。</p>
+
+<h3>5.3 音频：唯一「不能直通」的一环</h3>
+<div class="callout bad">
+AVScreenCapture 的音频编码配置只有 <code>OH_AAC_LC</code>；而 WebRTC 视频会议的事实标准是 <b>Opus 48kHz</b>（Piik 客户端 SDP 亦只处理 Opus，见 <code>src/client/webrtc/opus-receive-sdp.ts</code>）。<br>
+→ 方案：<b>麦克风</b>用 <code>OH_AudioCapturer</code> 取 48k PCM，交 libopus 编 20ms 帧；<b>系统内录</b>只能拿到 AAC ES，需先 AAC 解码再重编 Opus（多一次延迟与 CPU），<b>首版建议直接不做内录</b>。
+</div>
+
+<h3>5.4 传输：三条路的真实代价</h3>
+<table>
+<tr><th style="width:150px">路线</th><th>做法</th><th>优点</th><th>代价 / 风险</th></tr>
+<tr><td><b>T1 · libwebrtc(ohos)</b></td><td>按官方《GN 构建工程配置 HarmonyOS 编译工具链》把 webrtc 编成 <code>libwebrtc.a/.so</code>（<code>gn gen --args='is_clang=true target_os="ohos" target_cpu="arm64"'</code>），C++ 侧用 <code>PeerConnectionFactory</code> 做发送端点，NAPI 暴露给 ArkTS</td><td>协议最标准、可复用 WebRTC 全部能力（ICE/TWCC/NACK/FEC/SVC）；SDP 与 Piik 现协议天然对齐</td><td>产物体积大（10–20MB+）、需处理官方指南列出的已知坑（<code>rtc_base/platform_thread_types.cc</code> 需识别 <code>is_ohos</code> 调 <code>gettid()</code>；<code>libevent</code> 缺 <code>sys/queue.h</code>；zlib 走 linux 分支；<code>-Werror</code> 需关）；自维护成本高</td></tr>
+<tr><td><b>T2 · ArkWeb 内 WebRTC</b></td><td>页面仍在 ArkWeb 里跑，采集帧经 WebCodecs 解码为 <code>VideoFrame</code>，用 <code>MediaStreamTrackGenerator</code> 变成 Track 交给 <code>RTCPeerConnection</code>（页面侧 Piik 代码可少改）</td><td>零原生 WebRTC 依赖、体积小、迭代快</td><td><b>三个前提全需 PoC</b>：ArkWeb 支持 <code>RTCPeerConnection</code>；支持 <code>WebCodecs</code>；支持 Insertable Streams/MediaStreamTrackGenerator。任一缺失即不可行；且存在「原生帧跨进程进 JS」的拷贝开销</td></tr>
+<tr><td><b>T3 · Go/pion 塞进 HAP</b></td><td><code>GOOS=linux GOARCH=arm64 CGO_ENABLED=0 -buildmode=c-archive</code> 产出静态库，NAPI 包一层，复用 <code>internal/app/nativehost</code> 全部逻辑</td><td>业务代码几乎白捡（打孔、码控、路由策略全复用）</td><td>Go runtime 在 OHOS 上无官方支持；线程/信号/epoll/musl 静态链接均为未知；一旦崩溃是 native crash，调试成本极高。<b>仅作并行 PoC，不作主路线</b></td></tr>
+</table>
+
+<!-- ============ 6 ============ -->
+<h2 id="s6">6. 适配方案：三条路线与选型</h2>
+
+<table>
+<tr><th style="width:112px">方案</th><th>形态</th><th>鸿蒙端能力</th><th>工期量级</th><th>结论</th></tr>
+<tr><td><b>A · 纯观众壳</b></td><td>ArkWeb 加载自建 Site，只做观看 + 聊天 + 语音加入</td><td>看 / 听 / 聊；<b>不能分享</b></td><td>2–3 人日</td><td><span class="badge b-ok">先做</span> 快速拿结果，验证 ArkWeb 媒体能力</td></tr>
+<tr><td><b>B · 混合（推荐）</b></td><td>A + 原生采集编码（NAPI）+ 传输走 T2/T1</td><td>完整「房主」：分享屏幕/窗口、麦克风、被观众观看</td><td>20–35 人日</td><td><span class="badge b-ok">主路线</span></td></tr>
+<tr><td><b>C · 全原生重写</b></td><td>ArkUI 重做 UI + ArkTS/C++ 重做全部媒体与信令</td><td>同上 + 深度系统集成（胶囊、流转）</td><td>80+ 人日</td><td><span class="badge b-warn">不建议</span> 违背「复用」原则</td></tr>
+</table>
+
+<h3>推荐架构（方案 B 落地形态）</h3>
+<div class="card">
+<pre style="margin:0"><code>HAP 内进程结构
+├─ ArkTS (UIAbility / EntryAbility)
+│   ├─ Web 组件  → 加载 https://&lt;your-piik-site&gt;/  (官方 Web 客户端，未改动)
+│   │                页面内 <span class="str">piik-client-v10</span> 客户端会连 loopback
+│   ├─ LoopbackService (ArkTS)  ← 重写 internal/app/loopback
+│   │     · TCP Server（@ohos.net.socket）+ 手写 RFC6455 WS 握手/分帧
+│   │     · 实现 sources / share-start / edge-offer / receive-answer / punch-* 等 12 个方法
+│   ├─ CaptureController (ArkTS) → 系统授权弹窗、长时任务、前台通知、状态机
+│   └─ NapiBridge (ArkTS ↔ C++)
+└─ native (.so，NAPI)
+    ├─ CapturePipeline : AVScreenCapture → Surface → OH_VideoEncoder(H.264) → ES 回调
+    ├─ AudioPipeline   : OH_AudioCapturer(PCM) → libopus(48k/mono/stereo)
+    └─ MediaEndpoint   : libwebrtc(ohos) PeerConnection + ICE + RTP 发送（或 WebCodecs 旁路）</code></pre>
+</div>
+
+<div class="callout">
+<b>为什么把 loopback 服务留在 ArkTS 而不是 C++？</b>它是纯控制面（JSON、几十 QPS），ArkTS 的 <code>TCPSocketServer</code> 足够；WebSocket 协议本身只有握手 + 4 类帧，200 行可写完，避免为一个控制通道引入 uWebSockets 依赖。若后续要承载媒体（T2 路线），再把媒体面单独拆到 C++。
+</div>
+
+<!-- ============ 7 ============ -->
+<h2 id="s7">7. 模块级改造清单</h2>
+
+<h3>7.1 复用（不动）</h3>
+<ul>
+<li>整个 <code>cmd/piik-server</code> + <code>internal/server/**</code> + <code>internal/media/**</code>：部署在 Linux VPS / Docker，开放 8787/tcp、3478/udp、（可选）7882/udp。</li>
+<li><code>src/client/**</code> 全部页面与 <code>src/shared/**</code> 协议定义：作为 Site 静态资源，由 ArkWeb 加载。<b>唯一可能改动</b>：在 <code>src/client/native/client.ts</code> 增加「鸿蒙 UA/能力位」分支，用于屏蔽不支持的入口（如内录开关、远控）。</li>
+<li>测试与网关脚本：<code>npm run gate:*</code>、<code>go test ./internal/...</code> 作为回归基线。</li>
+</ul>
+
+<h3>7.2 重写（对应 Android 的 Java/Go 分工）</h3>
+<table>
+<tr><th style="width:210px">Android 中的角色</th><th>鸿蒙替代</th><th style="width:88px">形态</th></tr>
+<tr><td><code>CaptureService</code>（MediaProjection 前台服务）</td><td>ArkTS <code>AVScreenCaptureRecorder</code> 控制面 + C++ <code>OH_AVScreenCapture</code> 数据面 + 长时任务/前台通知</td><td>ArkTS + C++</td></tr>
+<tr><td><code>CaptureRenderer</code> / <code>EncoderCatalog</code>（MediaCodec 枚举与 Surface 绑定）</td><td><code>OH_VideoEncoder_*</code> + <code>OH_VideoEncoder_GetSurface</code>；编码器能力用 <code>OH_AVCapability_*</code> 探测并回报 <code>nativeMedia.hardwareH264</code></td><td>C++</td></tr>
+<tr><td><code>FrameDropper</code> / <code>CapturedAudio</code> / <code>MicrophoneDevices</code></td><td>ArkTS 侧帧节流（<code>OH_VideoEncoder_SetParameter</code> 动态码率）+ <code>OH_AudioCapturer</code> + 设备枚举走 <code>audio.getAudioManager</code></td><td>C++ + ArkTS</td></tr>
+<tr><td><code>mobile/bridge/runtime.go</code>（gomobile 暴露的房间/媒体运行时）</td><td><b>无对应物</b>：pion 侧等价能力由 libwebrtc 端点 + loopback 控制面承担</td><td>C++</td></tr>
+<tr><td><code>internal/app/publictunnel</code>（cloudflared 侧车）</td><td>删除。公网访问改为「连自建 Site（HTTPS + STUN）」，隧道由服务端/反代负责</td><td>—</td></tr>
+<tr><td><code>internal/app/remoteinput</code>（键鼠/手柄注入）</td><td>删除（平台安全模型不允许）。UI 上隐藏「远程控制」入口</td><td>—</td></tr>
+</table>
+
+<h3>7.3 新增</h3>
+<ul>
+<li><code>entry/src/main/ets/service/LoopbackServer.ets</code>：WS 服务端 + 协议分发（对齐 <code>wire.ts</code> 的 12 个请求与事件）。</li>
+<li><code>entry/src/main/cpp/capture_pipeline.cpp</code>、<code>audio_pipeline.cpp</code>、<code>media_endpoint.cpp</code>、<code>napi_init.cpp</code>。</li>
+<li><code>third_party/libwebrtc/</code>（预编译产物 + 构建脚本）、<code>third_party/libopus/</code>。</li>
+<li><code>module.json5</code>：权限、<code>backgroundModes</code>、<code>abilities</code>、明文/网络配置。</li>
+</ul>
+
+<!-- ============ 8 ============ -->
+<h2 id="s8">8. 实施步骤 P0–P5</h2>
+
+<div class="step"><div class="n">P0</div><div class="body">
+<h3>可行性探针（半天，决定走哪条路）</h3>
+<ul>
+<li><b>探针 A（采集）</b>：最小 HAP，一个按钮 → <code>OH_AVScreenCapture_Create/Init/StartScreenCapture</code> → 收 30 帧 ES 落沙箱文件 → <code>hdc file recv</code> 出来用 <code>ffprobe</code> 判帧数/分辨率/编码。</li>
+<li><b>探针 B（WebRTC）</b>：ArkWeb 加载一个 <code>RTCPeerConnection</code> + <code>typeof WebCodecs.VideoEncoder</code> + <code>MediaStreamTrackGenerator</code> 的自检页，屏幕打印能力位。</li>
+<li>产出：<code>capability.json</code>（是否可采、是否可编、WebRTC API 清单、最大分辨率/帧率、硬编是否存在）。</li>
+</ul>
+<p><b>门槛</b>：A 出帧且 ffprobe 识别为 h264；B 至少 <code>RTCPeerConnection</code> 存在，且 <code>addTransceiver('video')</code> 可 <code>setLocalDescription</code>。</p>
+</div></div>
+
+<div class="step"><div class="n">P1</div><div class="body">
+<h3>观众闭环（2–3 人日）</h3>
+<ul>
+<li>部署 Site（Docker Compose，先只开 P2P，不开 SFU）。</li>
+<li>ArkWeb 壳加载站点 → 用 PC 房主分享 → 鸿蒙端观看，验证渲染/声音/聊天/断线重连。</li>
+<li>产出：可安装 HAP，验证「鸿蒙也能当观众」这一最小价值闭环。</li>
+</ul>
+<p><b>门槛</b>：1080p30 连续观看 ≥30 分钟无卡死；切前台/后台再回可恢复；首帧 ≤3s（同局域网）。</p>
+</div></div>
+
+<div class="step"><div class="n">P2</div><div class="body">
+<h3>采集 + 编码管线（5–8 人日）</h3>
+<ul>
+<li>C++ 实现 AVScreenCapture→Surface→AVCodec，输出 Annex-B ES；ARKTS 侧负责授权弹窗与长时任务。</li>
+<li>帧时间戳统一到 <code>steady_clock</code>，做 90kHz 换算供 RTP 用；实现 I 帧请求、动态码率、分辨率降级。</li>
+<li>把能力回报进 <code>nativeHealth.nativeMedia</code>（<code>hardwareH264: true</code>、<code>softwareVP8: false</code>、<code>video: true</code>）。</li>
+</ul>
+<p><b>门槛</b>：30fps 稳定输出 ≥10 分钟，CPU 增量 &lt;25%（1080p30），编码延迟 p95 &lt;60ms（Surface→ES）。</p>
+</div></div>
+
+<div class="step"><div class="n">P3</div><div class="body">
+<h3>媒体端点 + loopback 协议（8–14 人日，最大不确定区）</h3>
+<ul>
+<li>ArkTS 实现 <code>piik-client-v10</code>：<code>hello/health</code>、<code>sources</code>、<code>sources/preview</code>、<code>share-start/update/stop</code>、<code>edge-offer</code>、<code>receive-answer</code>、<code>ice</code>、<code>punch-prepare/complete</code>、<code>microphones</code>、<code>remote-stop-shortcut</code>、<code>dispose</code>。严格照 <code>wire.ts</code> 的 zod schema 出参，<b>字段缺失会被页面判为失败</b>。</li>
+<li>媒体端点二选一（P0 结论定）：T1 libwebrtc 或 T2 ArkWeb 注入。</li>
+<li>公网可达性：本端只做普通 ICE；如需 TURN/中继，靠自建 Site 的 STUN/SFU，不做端口映射。</li>
+</ul>
+<p><b>门槛</b>：PC Chrome 观众能看鸿蒙画面 ≥30 分钟；ICE 直连成功率在对称 NAT 下允许回落到 SFU；<code>connectionState</code> 崩溃能自动重连。</p>
+</div></div>
+
+<div class="step"><div class="n">P4</div><div class="body">
+<h3>音频与体验打磨（4–6 人日）</h3>
+<ul>
+<li>麦克风：<code>OH_AudioCapturer</code>(48k) → libopus(20ms) → RTP；AEC/NS/AGC 用系统 <code>AudioProcessing</code> 或自研，先求「能听清」。</li>
+<li>系统内录：<b>延后</b>，需 AAC 解码→Opus 转码，单独评估。</li>
+<li>中断处理：来电、切账号、用户点胶囊停止、锁屏——遍历 <code>AVScreenCaptureStateCode</code> 全部分支并回到可恢复状态。</li>
+<li>多端适配：手机竖屏（控制台）、平板（分屏预览）、2in1（PiP 降级）。</li>
+</ul>
+<p><b>门槛</b>：双向语音 MOS 主观 ≥3.5；中断后 3s 内自动回到可共享状态；熄屏不中断（需 <code>TIMEOUT_SCREENOFF_DISABLE_LOCK</code> 受限权限，若拿不到则降级提示）。</p>
+</div></div>
+
+<div class="step"><div class="n">P5</div><div class="body">
+<h3>工程化与发布（3–5 人日）</h3>
+<ul>
+<li>回归：把 Piik 的 <code>gate:*</code> 里可复用的部分对齐为鸿蒙侧验收脚本（媒体生命周期、首帧、重连）。</li>
+<li>包体：libwebrtc 裁剪（只留 VP8 不要、H264 软硬都要）、符号剥离、HAP 分包。</li>
+<li>签名走 DevEco 自动签名，禁止明文口令入库；上架前过隐私合规（屏幕采集/麦克风必须逐项说明用途）。</li>
+</ul>
+</div></div>
+
+<!-- ============ 9 ============ -->
+<h2 id="s9">9. 关键代码骨架</h2>
+
+<h3>9.1 权限与长时任务声明（module.json5 片段）</h3>
+<pre><code>{
+  <span class="str">"module"</span>: {
+    <span class="str">"requestPermissions"</span>: [
+      { <span class="str">"name"</span>: <span class="str">"ohos.permission.MICROPHONE"</span>, <span class="str">"reason"</span>: <span class="str">"$string:mic_reason"</span>,
+        <span class="str">"usedScene"</span>: { <span class="str">"abilities"</span>: [<span class="str">"EntryAbility"</span>], <span class="str">"when"</span>: <span class="str">"inuse"</span> } },
+      { <span class="str">"name"</span>: <span class="str">"ohos.permission.KEEP_BACKGROUND_RUNNING"</span>, <span class="str">"reason"</span>: <span class="str">"$string:bg_reason"</span> }
+    ],
+    <span class="str">"abilities"</span>: [{
+      <span class="str">"name"</span>: <span class="str">"EntryAbility"</span>,
+      <span class="str">"backgroundModes"</span>: [<span class="str">"audioRecording"</span>]
+    }]
+  }
+}</code></pre>
+<p class="muted">注：<code>backgroundModes</code> 的可用枚举值随 API 版本演进，落码前以本机 SDK 的 <code>module.json5</code> schema 与《长时任务》文档为准（见第 12 节未决项 U3）。屏幕采集本身由系统授权弹窗把关，<b>不需要</b>在 manifest 声明采集权限。</p>
+
+<h3>9.2 采集控制面（ArkTS）</h3>
+<pre><code><span class="kw">import</span> { media } from <span class="str">'@kit.MediaKit'</span>;
+<span class="kw">import</span> { backgroundTaskManager } from <span class="str">'@kit.BackgroundTasksKit'</span>;
+<span class="kw">import</span> { wantAgent } from <span class="str">'@kit.AbilityKit'</span>;
+
+<span class="cmt">// 1) 申请长时任务（离开前台前必须已生效）</span>
+<span class="kw">async function</span> keepAlive(ctx: common.UIAbilityContext, agent: WantAgent) {
+  <span class="kw">await</span> backgroundTaskManager.startBackgroundRunning(ctx,
+    backgroundTaskManager.BackgroundMode.AUDIO_RECORDING, agent);
+}
+
+<span class="cmt">// 2) 触屏授权弹窗 + 采集（真实帧数据在 C++ 侧，通过 NAPI 启停）</span>
+<span class="kw">const</span> cap = <span class="kw">await</span> media.createAVScreenCaptureRecorder();
+cap.on(<span class="str">'stateChange'</span>, (code: media.AVScreenCaptureStateCode) =&gt; {
+  <span class="kw">switch</span> (code) {
+    <span class="kw">case</span> media.AVScreenCaptureStateCode.SCREENCAPTURE_STATE_STARTED:
+      nativeCapture.startPipeline(width, height, fps, bitrate);  <span class="cmt">// NAPI</span>
+      <span class="kw">break</span>;
+    <span class="kw">case</span> media.AVScreenCaptureStateCode.SCREENCAPTURE_STATE_STOPPED_BY_USER:
+    <span class="kw">case</span> media.AVScreenCaptureStateCode.SCREENCAPTURE_STATE_INTERRUPTED_BY_OTHER:
+      nativeCapture.stopPipeline();
+      loopback.broadcast(<span class="str">'share-stopped'</span>, { reason: code });
+      <span class="kw">break</span>;
+  }
+});
+cap.on(<span class="str">'error'</span>, (e) =&gt; loopback.fail(<span class="str">'share-start'</span>, e));</code></pre>
+
+<h3>9.3 C++ 侧管线（核心调用序列，节选自官方示例结构）</h3>
+<pre><code><span class="cmt">// encoder：Surface 模式，输出 ES 回调 → 投递到 RTP 打包线程</span>
+encoder_ = OH_VideoEncoder_CreateByMime(<span class="str">"video/avc"</span>);
+OH_VideoEncoder_Configure(encoder_, fmt);      <span class="cmt">// W/H/FPS/BITRATE/RATE_CONTROL</span>
+OH_VideoEncoder_GetSurface(encoder_, &amp;window_);
+OH_VideoEncoder_RegisterCallback(encoder_, {OnError, OnFormatChange, OnNeedInput, OnNewOutput}, this);
+OH_VideoEncoder_Prepare(encoder_);
+OH_VideoEncoder_Start(encoder_);
+
+<span class="cmt">// capture：把编码器 Surface 交给录屏，硬件直通，进程内零拷贝</span>
+cap_ = OH_AVScreenCapture_Create();
+OH_AVScreenCapture_SetErrorCallback(cap_, OnCapError, this);
+OH_AVScreenCapture_SetStateCallback(cap_, OnCapState, this);
+OH_AVScreenCapture_SetMicrophoneEnabled(cap_, <span class="kw">false</span>);   <span class="cmt">// 音频走 AudioCapturer</span>
+OH_AVScreenCapture_SetCanvasRotation(cap_, <span class="kw">true</span>);
+OH_AVScreenCaptureConfig cfg{};
+cfg.captureMode = OH_CAPTURE_HOME_SCREEN;      <span class="cmt">// 窗口模式见官方“指定窗口”示例</span>
+cfg.dataType    = OH_ORIGINAL_STREAM;
+cfg.videoInfo   = { {w, h, OH_VIDEO_SOURCE_SURFACE_RGBA}, {OH_H264, bitrate, fps} };
+OH_AVScreenCapture_Init(cap_, cfg);
+OH_AVScreenCapture_StartScreenCaptureWithSurface(cap_, window_);</code></pre>
+<p class="muted">关键点：<code>OnNewOutput</code> 拿到的是编码后的 NAL；首帧前需从 <code>OH_MD_KEY_CODEC_CONFIG</code> 取 SPS/PPS 并保证在每个 IDR 前带内重发，否则 WebRTC 观众黑屏。</p>
+
+<h3>9.4 loopback WS 服务端（ArkTS，协议对齐 wire.ts）</h3>
+<pre><code><span class="kw">import</span> { socket } from <span class="str">'@kit.NetworkKit'</span>;
+
+<span class="kw">const</span> tcp = socket.constructTCPSocketServerInstance();
+<span class="kw">await</span> tcp.listen({ address: <span class="str">'127.0.0.1'</span>, port: <span class="num">0</span>, family: <span class="num">1</span> });   <span class="cmt">// 临时端口</span>
+tcp.on(<span class="str">'connect'</span>, (client: socket.TCPSocketConnection) =&gt; {
+  <span class="kw">const</span> ws = <span class="kw">new</span> WsHandshake(client, { subprotocol: <span class="str">'piik-client-v10'</span> }); <span class="cmt">// 自实现 RFC6455</span>
+  ws.onMessage((raw: string) =&gt; {
+    <span class="kw">const</span> req = JSON.parse(raw);
+    <span class="kw">switch</span> (req.operation) {
+      <span class="kw">case</span> <span class="str">'health'</span>:      ws.reply(req.id, <span class="str">'ready'</span>, healthPayload()); <span class="kw">break</span>;
+      <span class="kw">case</span> <span class="str">'sources'</span>:     ws.reply(req.id, <span class="str">'sources'</span>, listSources()); <span class="kw">break</span>;
+      <span class="kw">case</span> <span class="str">'share-start'</span>: startShare(req, ws); <span class="kw">break</span>;
+      <span class="kw">case</span> <span class="str">'edge-offer'</span>: endpoint.createOffer(req).then(sdp =&gt; ws.reply(req.id, <span class="str">'edge-offer'</span>, sdp));
+    }
+  });
+});</code></pre>
+<p class="muted">健康信息里必须如实上报：<code>protocol: 10</code>、<code>nativeMedia.video: true</code>、<code>hardwareH264: true</code>、<code>softwareVP8: false</code>、<code>systemAudio: false</code>、<code>remoteInput: false</code>。页面据此决定显示哪些开关（见 <code>nativeHealthSchema</code>）。</p>
+
+<!-- ============ 10 ============ -->
+<h2 id="s10">10. 风险登记表</h2>
+<table>
+<tr><th style="width:44px">ID</th><th style="width:190px">风险</th><th style="width:64px">概率</th><th style="width:64px">影响</th><th>缓解 / 触发后的 Plan B</th></tr>
+<tr><td>R1</td><td>三方应用调用 AVScreenCapture 受限（企业/教育设备策略、API 26 行为变更）</td><td>中</td><td>致命</td><td>P0 探针首日验证；受限则退化为「摄像头分享」或「仅观众」重新定义交付范围</td></tr>
+<tr><td>R2</td><td>ArkWeb 缺 <code>RTCPeerConnection</code>/WebCodecs</td><td>中</td><td>高</td><td>走 T1 libwebrtc；若两者皆不可行，项目降级为方案 A（观众壳）</td></tr>
+<tr><td>R3</td><td>libwebrtc 在 OHOS 编译受阻（官方指南已列 6 类坑）</td><td>中高</td><td>高</td><td>严格按指南改 <code>BUILDCONFIG.gn</code>/<code>clang.gni</code>/<code>sysroot.gni</code>；先编 <code>rtc_base</code> 单目标跑通再全量；预算 5 人日试错</td></tr>
+<tr><td>R4</td><td>WebRTC 只认 Opus，AAC 内录无法直通</td><td>确定</td><td>中</td><td>首版不做系统内录；只做麦克风。发布说明明确「不含系统声音」</td></tr>
+<tr><td>R5</td><td>loopback WS 与页面判等失败（字段/schema 严格）</td><td>高</td><td>中</td><td>直接复用 <code>wire.ts</code> 的 zod 校验在 Node 里做契约测试，逐条对齐；不猜字段</td></tr>
+<tr><td>R6</td><td>后台被系统冻结 / 用户点胶囊终止</td><td>高</td><td>中</td><td>长时任务 + 前台通知 + 全量 <code>StateCode</code> 分支；UI 明示「共享中」并提供一键恢复</td></tr>
+<tr><td>R7</td><td>H.264 参数集/时间戳不规范导致观众黑屏</td><td>高</td><td>中</td><td>带内 SPS/PPS、90kHz 单调时间戳、IDR 对齐；用 PC Chrome 的 <code>chrome://webrtc-internals</code> 对照排查</td></tr>
+<tr><td>R8</td><td>Go 路线（T3）不可行时被误当主路线</td><td>中</td><td>高</td><td>明确 T3 只做时间盒 PoC（≤2 人日），不作交付依赖</td></tr>
+<tr><td>R9</td><td>包体过大（libwebrtc + 多架构）</td><td>中</td><td>低</td><td>只出 arm64；裁 <code>rtc_build_examples=false</code>、去测试资源、开 LTO/strip</td></tr>
+<tr><td>R10</td><td>合规：屏幕采集/麦克风隐私说明缺失被拒审</td><td>中</td><td>中</td><td>权限用途文案 + 首次使用引导 + 不采集时立即释放；参考 Piik 自身的隐私模式设计</td></tr>
+</table>
+
+<!-- ============ 11 ============ -->
+<h2 id="s11">11. 验证方法（可执行）</h2>
+
+<h3>11.1 分层验证矩阵</h3>
+<table>
+<tr><th style="width:96px">层级</th><th>方法</th><th>判据</th></tr>
+<tr><td>L0 能力</td><td>P0 探针输出 <code>capability.json</code></td><td>字段齐全且与 SDK 版本一致，可用于选路</td></tr>
+<tr><td>L1 单元</td><td>C++ 侧 GoogleTest（帧切分、时间戳换算、SPS/PPS 提取）；ArkTS 侧 ohosTest</td><td>覆盖率 ≥60%，无内存泄漏（<code>hidumper --mem</code> 前后对比）</td></tr>
+<tr><td>L2 管线</td><td>采集→编码落文件，<code>hdc file recv</code> 后 <code>ffprobe -show_frames</code></td><td>帧数≈时长×fps（误差 &lt;2%），<code>codec_name=h264</code>，无丢帧空洞</td></tr>
+<tr><td>L3 协议</td><td>Node 脚本以 <code>wire.ts</code> schema 连本机 loopback，跑 12 个方法</td><td>全部 <code>success</code>，无 schema 校验失败</td></tr>
+<tr><td>L4 端到端</td><td>鸿蒙 host → PC Chrome viewer（同局域网 / 4G 热点 / 对称 NAT 三组网络）</td><td>见下表验收指标</td></tr>
+<tr><td>L5 稳定性</td><td>连续 2 小时，穿插切前后台、锁屏、来电、网络切换</td><td>无崩溃、无内存单调增长、可自愈</td></tr>
+</table>
+
+<h3>11.2 端到端验收指标（建议值）</h3>
+<table>
+<tr><th style="width:180px">指标</th><th style="width:130px">目标</th><th>测量方法</th></tr>
+<tr><td>首帧时间（同局域网 1080p30）</td><td>≤ 3 s</td><td>点击共享 → 观众 <code>video.currentTime &gt; 0</code> 的时间差</td></tr>
+<tr><td>端到端延迟</td><td>≤ 250 ms</td><td>屏幕显示毫秒计时器，观众侧拍照比对</td></tr>
+<tr><td>码率 / 分辨率自适应</td><td>降级不黑屏、恢复 ≤5 s</td><td><code>chrome://webrtc-internals</code> 中的 <code>outgoing-rtp</code> 与 <code>frameWidth</code></td></tr>
+<tr><td>丢包 5% 下可看性</td><td>无明显花屏拖影</td><td><code>tc netem</code> 注入丢包（PC 侧网卡）</td></tr>
+<tr><td>CPU（1080p30，硬编）</td><td>≤ 25% 单核等价</td><td><code>hdc shell top -H -p &lt;pid&gt;</code> 采样 60 s</td></tr>
+<tr><td>中断恢复</td><td>≤ 3 s 回到可共享</td><td>手动点胶囊停止 → 再次开始，计时</td></tr>
+</table>
+
+<h3>11.3 常用命令</h3>
+<pre><code><span class="cmt"># 建站（PC 或 VPS）</span>
+docker compose -f deploy/compose.yaml up -d          <span class="cmt"># 或直接跑 ./piik-server</span>
+curl -s http://127.0.0.1:8787/api/health | head       <span class="cmt"># 端口/版本自检</span>
+
+<span class="cmt"># 鸿蒙侧：安装、启动、抓日志</span>
+hvigorw assembleHap --mode module -p product=default
+hdc install -r entry/build/default/outputs/default/entry-default-signed.hap
+hdc shell aa start -a EntryAbility -b com.example.piikhm
+hdc shell hilog -r &amp;&amp; hdc shell hilog | grep -E <span class="str">"PIIK_(CAP|ENC|WS|RTC)"</span>
+
+<span class="cmt"># 帧/码流验证</span>
+hdc file recv /data/app/el2/100/base/com.example.piikhm/haps/entry/files/cap.h264 ./cap.h264
+ffprobe -v error -show_entries stream=codec_name,width,height,avg_frame_rate -of json cap.h264
+
+<span class="cmt"># 服务端回归基线（Piik 自带）</span>
+npm run gate:app-media &amp;&amp; npm run gate:embed-sfu   <span class="cmt"># 注意真实脚本名见 package.json</span>
+go test ./internal/media/... ./internal/server/...</code></pre>
+
+<div class="callout ok">
+<b>最强的验证手段：对照实验。</b>同一房间、同一网络，先用 PC 版 Piik 当房主跑一遍，记录 <code>webrtc-internals</code> 的码率/丢包/首帧/分辨率曲线；再换鸿蒙当房主跑同一场景。差异只在「采集+编码+端点」这一层，指标对齐即说明适配正确，无需重新定义验收标准。
+</div>
+
+<!-- ============ 12 ============ -->
+<h2 id="s12">12. 参考与未决项</h2>
+
+<h4>一手来源（本文已核对）</h4>
+<ul class="footnotes">
+<li>仓库：<code>github.com/TNTcraftHIM/Piik</code>（README、<code>package.json</code>、<code>go.mod</code>、<code>cmd/piik-app/README.md</code>、<code>mobile/README.md</code>、<code>docs/standards/{configuration,routing-transport}.md</code>、<code>src/client/native/wire.ts</code>、<code>src/client/media-bridge.ts</code>）</li>
+<li>鸿蒙：《基于 Surface 模式进行视频编码》—— 含 AVScreenCapture + AVCodec 完整调用序列（<code>OH_AVScreenCapture_StartScreenCaptureWithSurface</code>）</li>
+<li>鸿蒙：《GN 构建工程配置 HarmonyOS 编译工具链》—— 含 <b>WebRTC 适配案例</b>与 6 类已知编译坑（<code>is_ohos</code>、<code>gettid()</code>、<code>libevent</code> 的 <code>sys/queue.h</code>、zlib、<code>-Werror</code>、<code>-split-threshold</code>）</li>
+<li>鸿蒙：《使用 AVScreenCapture 录屏（C/C++）》/《自定义场景》—— <code>OH_AVScreenCapture_SetMicrophoneEnabled</code>、隐私设置、长时任务要求</li>
+<li>鸿蒙：媒体术语表 —— AVScreenCapture「支持捕获主屏、指定屏幕或指定窗口，输出文件或原始码流」</li>
+</ul>
+
+<h4>未决项（落码前必须实测/查证，勿按假设推进）</h4>
+<table>
+<tr><th style="width:44px">ID</th><th>未决问题</th><th>查证方式</th></tr>
+<tr><td>U1</td><td>ArkWeb 是否具备 <code>RTCPeerConnection</code> / WebCodecs / Insertable Streams</td><td>P0 探针 B；或查该内核版本（ArkWeb 基于 Chromium 132→144 演进）的能力清单</td></tr>
+<tr><td>U2</td><td>AVScreenCapture「指定窗口」模式的枚举名与可用性（<code>OH_CAPTURE_SPECIFIED_WINDOW</code> 等）</td><td>查 <code>native_avscreen_capture_base.h</code> 的实际枚举；不可用则只做全屏共享</td></tr>
+<tr><td>U3</td><td><code>backgroundModes</code> 中与「屏幕共享/媒体处理」匹配的确切枚举</td><td>本机 SDK 的 module.json5 schema + 《长时任务》文档；不确定则用 <code>audioRecording</code> 并如实说明用途</td></tr>
+<tr><td>U4</td><td>AVScreenCapture 音频在 <code>OH_ORIGINAL_STREAM</code> 下输出究竟是编码后 AAC 还是 PCM</td><td>探针：落盘后 <code>ffprobe</code>／看 <code>OnAudioBufferAvailable</code> 的头字节</td></tr>
+<tr><td>U5</td><td>Go <code>GOOS=linux/arm64</code> 静态产物在 OHOS 上由 NAPI 加载是否可行（T3）</td><td>2 人日时间盒 PoC：最小 c-archive 导出 <code>Add(a,b)</code> 能跑通再谈 pion</td></tr>
+<tr><td>U6</td><td>libwebrtc 产物在 API 26 真机上的 ICE 成功率与功耗</td><td>P3 阶段三网络实测 + <code>hidumper</code> 功耗采样</td></tr>
+</table>
+
+<hr>
+<p class="muted">本文档基于仓库 <code>main</code> 分支 2026-11-09 状态与鸿蒙官方文档核对编写；凡标注「未决/待实测」的条目均未经本机验证，不得直接作为实现依据。文中所有鸿蒙 API 名称均取自官方文档原文，未做推测性补全。</p>
+
+</div>
+</body>
+</html>

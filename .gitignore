@@ -1,0 +1,126 @@
+# ============================================================================
+# 流沙 Piik — repository ignore rules
+#
+# The working tree here is 11 GB, but almost none of it is source. Everything
+# below is either reproducible from source (build output), downloaded toolchain
+# state, or a generated artifact. Committing it would exceed GitHub's 100 MB
+# per-file hard limit: piik-harmony-app/.exectest/harmonycore.test alone is
+# 104 MB, and 52 other files are over 50 MB.
+#
+# Rule of thumb applied throughout: if `build-piik.sh` or `npm ci` can recreate
+# it, it does not belong in git.
+# ============================================================================
+
+# --- Secrets and signing material -------------------------------------------
+# Local machine paths and encrypted store passwords live here. A contributor
+# generates their own via DevEco Studio rather than inheriting a shared key.
+build-profile.json5
+build-profile.json5.bak
+.certwork/
+local.properties
+*.p12
+*.p7b
+*.cer
+*.jks
+*.keystore
+*.key
+*.pem
+.env
+.env.*
+!.env.example
+
+# --- Dependencies -----------------------------------------------------------
+node_modules/
+oh_modules/
+oh-package-lock.json5
+package-lock.json
+
+# --- Build output -----------------------------------------------------------
+build/
+.hvigor/
+.cxx/
+dist/
+releases/
+hapx/
+release-submission/
+*.hap
+*.app
+*.so
+
+# The Web bundle is produced by `vite build` and then embedded into the Go
+# runtime with go:embed. It is regenerated on every build, so only the
+# placeholder directory is tracked.
+piik-src/internal/server/webassets/dist/*
+!piik-src/internal/server/webassets/dist/.gitkeep
+
+# --- Toolchain and caches ---------------------------------------------------
+# .toolchain holds a 6 GB Go SDK, plus module and build caches. It is machine
+# state, not project state.
+.toolchain/
+.gotmp/
+.gocache*/
+.gomodcache/
+.cache/
+coverage/
+benchmark-results/
+*.sqlite
+*.sqlite-journal
+*.sqlite-shm
+*.sqlite-wal
+
+# --- Scratch and diagnostic directories -------------------------------------
+# .workbuddy holds this machine's development journal: session notes, captured
+# screenshots and absolute local paths. Working notes, not project source.
+.workbuddy/
+.exectest/
+.build-check/
+.build-check-native/
+.build-trash/
+.dltest/
+.rtcheck/
+.rttest/
+.diag/
+.patch-backup/
+.shots/
+.bin/
+
+# --- Superseded iterations --------------------------------------------------
+# Earlier HarmonyOS attempts and an upstream snapshot, kept on disk for
+# reference but not part of the published tree.
+piik-harmony/
+piik-harmony-native/
+piik-probe/
+upstream/
+
+# --- Compiled Go binaries ---------------------------------------------------
+# `harmonycore` is the aarch64 ELF that scripts/build-harmony.mjs produces
+# before wrapping it into libpiikcore.so. 39 MB of debug symbols, rebuilt from
+# mobile/harmonycore in one command.
+harmonycore
+piik-src/mobile/harmony/entry/libs/
+
+# --- Probe and report output ------------------------------------------------
+# Captured during device bring-up: a screen recording, a device capability dump
+# and the market screenshot set. Useful history, not source, and 60 MB of it.
+capability.json
+probe-*.mp4
+outputs/screenshots/
+outputs/market-assets/
+outputs/*.zip
+outputs/*.hap
+*.log
+.build-log.txt
+*.zip
+
+# --- Editor and OS noise ----------------------------------------------------
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+*.iml
+.vscode/
+.deveco/
+.codeartsdoer/
+.arts/
+.bitfun/
+.merkle-snapshot.json

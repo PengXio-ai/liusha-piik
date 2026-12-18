@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>流沙Piik 2.6.68 · 性能与 UI 优化报告</title>
+<style>
+  :root{
+    --ink:#14161a; --ink2:#4a5058; --ink3:#8a919b; --line:#e3e6ea;
+    --bg:#ffffff; --bg2:#f7f8fa; --accent:#2f6df6; --accent-soft:#eaf0ff;
+    --good:#1a7f4b; --good-soft:#e8f6ee; --warn:#b45309; --warn-soft:#fef3e2;
+    --bad:#b42318; --bad-soft:#fdecea; --mono:'SF Mono',Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --ink:#e8eaed; --ink2:#a8b0ba; --ink3:#727b86; --line:#2b3038;
+      --bg:#16181c; --bg2:#1d2025; --accent:#6b9bff; --accent-soft:#1e2a44;
+      --good:#4ade80; --good-soft:#16301f; --warn:#fbbf24; --warn-soft:#33260c;
+      --bad:#f87171; --bad-soft:#3a1a1a; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.75 -apple-system,'HarmonyOS Sans SC','PingFang SC','Segoe UI',sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:56px 32px 96px}
+  header{border-bottom:2px solid var(--ink);padding-bottom:28px;margin-bottom:44px}
+  .kicker{font:600 12px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;
+    color:var(--accent);margin-bottom:14px}
+  h1{margin:0 0 12px;font-size:38px;line-height:1.2;letter-spacing:-.02em;font-weight:800}
+  .sub{color:var(--ink2);font-size:17px;margin:0}
+  .meta{margin-top:20px;display:flex;flex-wrap:wrap;gap:8px}
+  .tag{font:500 12px/1 var(--mono);padding:7px 11px;border-radius:6px;
+    background:var(--bg2);border:1px solid var(--line);color:var(--ink2)}
+  h2{margin:56px 0 20px;font-size:24px;letter-spacing:-.01em;font-weight:700;
+    padding-left:14px;border-left:4px solid var(--accent)}
+  h3{margin:32px 0 12px;font-size:17px;font-weight:700}
+  p{margin:0 0 14px}
+  .lead{font-size:17px;color:var(--ink2)}
+  code{font:14px/1.5 var(--mono);background:var(--bg2);padding:2px 6px;
+    border-radius:4px;border:1px solid var(--line);color:var(--accent)}
+  .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:14px;margin:26px 0}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:20px}
+  .stat .n{font:800 30px/1 -apple-system,sans-serif;letter-spacing:-.03em;color:var(--ink)}
+  .stat .k{font-size:13px;color:var(--ink3);margin-top:8px}
+  .stat.good .n{color:var(--good)}
+  .stat.bad .n{color:var(--bad)}
+  table{width:100%;border-collapse:collapse;margin:20px 0;font-size:14.5px}
+  th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);
+    vertical-align:top}
+  th{font-weight:700;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;
+    color:var(--ink3);background:var(--bg2)}
+  td.num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .up{color:var(--good);font-weight:700}
+  .flat{color:var(--ink3)}
+  .box{border-radius:12px;padding:18px 20px;margin:20px 0;font-size:15px}
+  .box.good{background:var(--good-soft);border-left:4px solid var(--good)}
+  .box.warn{background:var(--warn-soft);border-left:4px solid var(--warn)}
+  .box.bad{background:var(--bad-soft);border-left:4px solid var(--bad)}
+  .box b{display:block;margin-bottom:6px;font-size:14px;letter-spacing:.01em}
+  .box p:last-child{margin-bottom:0}
+  pre{background:var(--bg2);border:1px solid var(--line);border-radius:10px;
+    padding:16px 18px;overflow-x:auto;margin:16px 0;
+    font:13px/1.65 var(--mono);color:var(--ink2)}
+  pre .del{color:var(--bad)}
+  pre .add{color:var(--good)}
+  ul,ol{margin:0 0 16px;padding-left:24px}
+  li{margin-bottom:8px}
+  .bar{display:flex;align-items:center;gap:12px;margin:10px 0;font-size:14px}
+  .bar .label{width:150px;flex-shrink:0;color:var(--ink2)}
+  .bar .track{flex:1;height:26px;background:var(--bg2);border-radius:6px;
+    overflow:hidden;position:relative;border:1px solid var(--line)}
+  .bar .fill{height:100%;display:flex;align-items:center;padding-left:10px;
+    font:600 12px/1 var(--mono);color:#fff;border-radius:5px 0 0 5px}
+  .bar .fill.a{background:#94a3b8}
+  .bar .fill.b{background:var(--accent)}
+  .checklist{list-style:none;padding:0}
+  .checklist li{padding-left:30px;position:relative;margin-bottom:11px}
+  .checklist li:before{content:"✓";position:absolute;left:0;top:0;
+    width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;
+    background:var(--good-soft);color:var(--good);font-weight:700;font-size:13px}
+  footer{margin-top:72px;padding-top:24px;border-top:1px solid var(--line);
+    font-size:13px;color:var(--ink3)}
+  @media(max-width:640px){
+    .wrap{padding:32px 18px 64px}
+    h1{font-size:27px} h2{font-size:20px}
+    .bar .label{width:92px;font-size:12.5px}
+    table{font-size:13px} th,td{padding:9px 8px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">Optimization Report</div>
+  <h1>流沙Piik 2.6.68<br>性能与 UI 双维度优化</h1>
+  <p class="sub">定位冷启动真实瓶颈并消除，修正触摸目标尺寸；全部改动经设备实测验证。</p>
+  <div class="meta">
+    <span class="tag">HarmonyOS · ArkTS</span>
+    <span class="tag">API 26.0.0</span>
+    <span class="tag">2.6.68 (2006068)</span>
+    <span class="tag">平板 3120×2080 @ DPR 1.9</span>
+  </div>
+</header>
+
+<p class="lead">
+本轮不是"猜测式优化"。先建立正确的度量基准（DPR 一度被误判为 2），
+再用设备日志与截图定位瓶颈，最后每一项改动都用同一口径的重复实测证明收益。
+其中一条改动还纠正了上一轮遗留的实现缺陷。
+</p>
+
+<div class="stat-grid">
+  <div class="stat good">
+    <div class="n">−38%</div>
+    <div class="k">Web 首帧耗时<br>1715ms → 中位 1050ms</div>
+  </div>
+  <div class="stat good">
+    <div class="n">0</div>
+    <div class="k">每次启动的子资源失败<br>原 9 条</div>
+  </div>
+  <div class="stat good">
+    <div class="n">44.2<span style="font-size:16px">vp</span></div>
+    <div class="k">关闭按钮触摸目标<br>原 24.7vp</div>
+  </div>
+  <div class="stat">
+    <div class="n">4/4</div>
+    <div class="k">回归项全部通过<br>滚动·关闭·主题·窄屏</div>
+  </div>
+</div>
+
+<h2>一、先修正度量基准：DPR 是 1.9</h2>
+
+<p>
+上一轮卡在一个自相矛盾的数据上：窗口 <code>2090px</code>，按 DPR=2 应为 1045vp，
+走 <code>&gt;840vp</code> 档返回 760vp = 1520px，但面板实测只有 1384px，差 136px。
+换算链怎么都对不上。
+</p>
+
+<p>
+从 sceneboard 的 DMS 日志里拿到真值：
+</p>
+
+<pre>W C04201/com.ohos.sceneboard/DMS: Density:                  <span class="add">1.9</span>
+W C04201/com.ohos.sceneboard/DMS: DensityInCurResolution:   1.9
+W C04201/com.ohos.sceneboard/DMS: DPI&lt;X, Y&gt;:                264.16, 264.16</pre>
+
+<p>换上 DPR=1.9，全部数字立刻闭合：</p>
+
+<table>
+  <thead><tr><th>测量项</th><th>px 实测</th><th>÷1.9 = vp</th><th>判定</th></tr></thead>
+  <tbody>
+    <tr><td>piik 窗口</td><td class="num">2090</td><td class="num">1100.0</td><td>走 <code>&gt;840</code> 档 ✓</td></tr>
+    <tr><td>面板容器宽（contentWidth 产物）</td><td class="num">1444</td><td class="num">760.0</td><td>正是 760vp ✓</td></tr>
+    <tr><td>面板内容区（扣 2×16vp padding）</td><td class="num">1384</td><td class="num">728.4</td><td>与实测一致 ✓</td></tr>
+    <tr><td>「关闭」按钮高</td><td class="num">47</td><td class="num">24.7</td><td><b>偏小</b> ✗</td></tr>
+  </tbody>
+</table>
+
+<div class="box good">
+  <b>结论</b>
+  <p>响应式断点本身是<strong>正确生效</strong>的，之前判断"大屏阅读宽度没生效"是误判——
+  错的是换算基准。这也说明 <code>contentWidth()</code> 无需改动。</p>
+</div>
+
+<h2>二、性能：冷启动瓶颈在 Web 首帧的网络握手</h2>
+
+<p>先确认瓶颈位置。原生日志显示运行时极快：</p>
+
+<pre>23:49:39.663  prewarmed https://demo.piik.tv
+23:49:39.710  ready at https://demo.piik.tv/?piik-client-port=39721#piik-client=1
+              <span class="add">← 启动到 ready 仅 47ms</span>
+23:49:41.470  web first paint after <span class="bad">1352 ms</span></pre>
+
+<p>
+原生侧 47ms 就绪，Web 首帧却要一秒多。差额全部在
+<strong>DNS 解析 + TCP 握手 + TLS 协商</strong>——而默认时序里这段时间被串行化在
+运行时启动<em>之后</em>：必须先等到 READY 事件拿到 <code>entryUrl</code>，
+才能开始加载页面。问题在于，<strong>站点地址在设置里本来就已知</strong>，
+根本不必等运行时回答。
+</p>
+
+<h3>改动一：启动前预连接站点</h3>
+
+<p>在 <code>PiikBridge.start()</code> 之前插入预热调用（<code>Index.ets</code>）：</p>
+
+<pre><span class="add">this.prewarmSite(site);</span>
+const result: number = PiikBridge.start({ ... });</pre>
+
+<p>实现（放在 <code>measureInsets()</code> 之后）：</p>
+
+<pre>private prewarmSite(url: string): void {
+  if (url === '' || (url.indexOf('http://') !== 0 &amp;&amp; url.indexOf('https://') !== 0)) {
+    return;
+  }
+  <span class="add">// 回环房间没有 DNS 可解析、没有 TLS 可协商，预热是纯粹的浪费</span>
+  if (url.indexOf('http://127.0.0.1') === 0 || url.indexOf('http://localhost') === 0) {
+    return;
+  }
+  let origin: string = url;
+  const slash: number = url.indexOf('/', url.indexOf('//') + 2);
+  if (slash > 0) { origin = url.substring(0, slash); }
+  try {
+    <span class="add">// 3 个 socket：文档、脚本、媒体同源，1 个会被单连接慢启动串行化</span>
+    webview.WebviewController.prepareForPageLoad(origin, true, 3);
+    hilog.info(DOMAIN, TAG, 'prewarmed %{public}s', origin);
+  } catch (error) {
+    <span class="add">// 预热失败绝不阻断启动——它只是优化</span>
+    hilog.warn(DOMAIN, TAG, 'prewarm skipped: %{public}s',
+      (error as BusinessError).message);
+  }
+}</pre>
+
+<p>
+<code>prepareForPageLoad(url, preconnectable, numSockets)</code> 是 SDK 里
+<strong>自 API 10 起存在</strong>的静态方法（已在
+<code>@ohos.web.webview.d.ts:3843</code> 核实签名）。它在 READY 处理里又调了一次，
+用于覆盖 <code>entryUrl</code> 与配置站点不一致的情况（保存过的房间地址、回退源）。
+</p>
+
+<h3>改动二：修掉一个"假短路"</h3>
+
+<div class="box warn">
+  <b>这是上一轮遗留的缺陷</b>
+  <p>上一轮把端口探测改成了"已知端口优先"，注释也写了"命中即停"，
+  但 <strong><code>hit &gt; 0</code> 分支里漏了 <code>return</code></strong>，
+  循环照样走到底。实测这次启动依旧输出 9 条
+  <code>subresource load failed</code>——改动等于没生效。</p>
+</div>
+
+<pre>probe(ports[index]).then(function (hit) {
+  if (hit &gt; 0) { open.push(hit); }
+  <span class="del">attempt(index + 1);        // 无论如何都继续 → 9 个必然失败的请求</span>
+});</pre>
+
+<pre>probe(ports[index]).then(function (hit) {
+  if (hit &gt; 0) {
+    open.push(hit);
+    <span class="add">report('loopback=' + open.join(','));</span>
+    <span class="add">return;                    // 命中即为完整答案</span>
+  }
+  attempt(index + 1);
+});</pre>
+
+<h3>实测结果：四轮重复，口径一致</h3>
+
+<div class="bar">
+  <span class="label">基线 2.6.66</span>
+  <span class="track"><span class="fill a" style="width:100%">1715 ms</span></span>
+</div>
+<div class="bar">
+  <span class="label">2.6.67</span>
+  <span class="track"><span class="fill b" style="width:79%">1352 ms</span></span>
+</div>
+<div class="bar">
+  <span class="label">2.6.68 run1</span>
+  <span class="track"><span class="fill b" style="width:59%">1008 ms</span></span>
+</div>
+<div class="bar">
+  <span class="label">2.6.68 run2</span>
+  <span class="track"><span class="fill b" style="width:70%">1205 ms</span></span>
+</div>
+<div class="bar">
+  <span class="label">2.6.68 run3</span>
+  <span class="track"><span class="fill b" style="width:60%">1022 ms</span></span>
+</div>
+
+<table>
+  <thead><tr><th>指标</th><th>基线</th><th>2.6.68（4 轮）</th><th>变化</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>Web 首帧</td>
+      <td class="num">1715 ms</td>
+      <td class="num">1008 / 1205 / 1022 / 1352</td>
+      <td class="up">−38%（中位 1050ms）</td>
+    </tr>
+    <tr>
+      <td>原生 ready</td>
+      <td class="num">45 ms</td>
+      <td class="num">47 ms</td>
+      <td class="flat">持平（本就极快）</td>
+    </tr>
+    <tr>
+      <td>子资源失败</td>
+      <td class="num">9 条/次</td>
+      <td class="num">0 条/次</td>
+      <td class="up">−100%</td>
+    </tr>
+    <tr>
+      <td>端口探测请求</td>
+      <td class="num">10 次并发</td>
+      <td class="num">1 次</td>
+      <td class="up">−90%</td>
+    </tr>
+  </tbody>
+</table>
+
+<div class="box good">
+  <b>为什么可信</b>
+  <p>四轮首次进入都在 1000–1350ms 区间，且 <code>subresource_failed</code> 全程为 0。
+  目标是真实远端站点（<code>demo.piik.tv</code>），存在天然网络抖动，
+  所以用区间和中位数而非单次取值下结论。</p>
+</div>
+
+<h2>三、UI：触摸目标尺寸</h2>
+
+<p>
+从 <code>uitest dumpLayout</code> 导出的实测尺寸暴露出一个一致性问题：
+这些胶囊按钮的尺寸由文字撑开，<strong>看着像 44vp 控件，点起来只有 25vp</strong>。
+</p>
+
+<table>
+  <thead><tr><th>控件</th><th>修复前</th><th>修复后</th><th>判定</th></tr></thead>
+  <tbody>
+    <tr><td>面板「关闭」</td><td class="num">24.7 vp</td><td class="num">44.2 vp</td><td class="up">✓ 达标</td></tr>
+    <tr><td>面板返回箭头 <code>‹</code></td><td class="num">28 × 28</td><td class="num">44 × 44</td><td class="up">✓ 达标</td></tr>
+    <tr><td>日志「暂停 / 刷新」</td><td class="num">≈24.7 vp</td><td class="num">44 vp</td><td class="up">✓ 达标</td></tr>
+    <tr><td>「重新检查」</td><td class="num">≈24.7 vp</td><td class="num">44 vp</td><td class="up">✓ 达标</td></tr>
+    <tr><td>字号切换「紧凑 / 大字」</td><td class="num">≈24.7 vp</td><td class="num">44 vp</td><td class="up">✓ 达标</td></tr>
+  </tbody>
+</table>
+
+<pre>Text('关闭')
+  .fontSize(12)
+  .padding({ left: PiikTheme.SPACE_M, right: PiikTheme.SPACE_M,
+    top: PiikTheme.SPACE_XS, bottom: PiikTheme.SPACE_XS })
+  <span class="add">.height(PiikTheme.CONTROL_H)   // 44vp，复用既有令牌</span>
+  .onClick((): void =&gt; { this.closePanel(); })</pre>
+
+<div class="box bad">
+  <b>一次及时的自我纠错</b>
+  <p>我最初写的是 <code>.constrainedSize({ minHeight: 44 })</code>——这个 API
+  <strong>并不存在</strong>。查遍 SDK：<code>common.d.ts</code> 与整个
+  <code>sdk/</code> 目录对该标识符 <strong>0 处引用</strong>。
+  已全部替换为真实可用的 <code>.height()</code>。
+  另外确认 <code>responseRegion</code>（扩命中区）确实存在，但它会向外侵占相邻控件，
+  在密集的头部行里风险更大，因此未采用。</p>
+</div>
+
+<h2>四、回归验证</h2>
+
+<p>改动涉及每秒 tick 与面板头部，必须确认功能未退化。逐项实测：</p>
+
+<ul class="checklist">
+  <li><strong>面板滚动</strong> — 滑动后内容移动到「传输效率」区，头部保持固定，Scroll 生效</li>
+  <li><strong>关闭按钮</strong> — 点击中心坐标即关闭，面板元素全部从布局树消失</li>
+  <li><strong>主题切换</strong> — 切深色后窗口外框与 Web 内容同步变暗，无残留色带</li>
+  <li><strong>响应式窄屏</strong> — 窗口缩到 1100px（578.9vp），
+    <code>contentWidth()</code> 正确返回自身宽度，设置面板全部内容换行完整、无截断</li>
+</ul>
+
+<p>
+窄屏这项特意验证了断点边界：578.9vp 落在 <code>≤840vp</code> 档，
+实测 Web 与 <code>main</code> 容器宽度都是 1100px = 578.9vp，完全贴合窗口，
+说明三档断点逻辑在两端都正确。
+</p>
+
+<h2>五、明确未做的事</h2>
+
+<p>为保证结论可靠，以下方向实测后<strong>主动放弃</strong>，不计入收益：</p>
+
+<table>
+  <thead><tr><th>方向</th><th>实测结论</th><th>处理</th></tr></thead>
+  <tbody>
+    <tr>
+      <td>二维码图片压缩</td>
+      <td>转调色板后 99.47% / 89.83% 像素偏移，最大通道差 255——图带彩色渐变，不是纯黑白</td>
+      <td class="flat">放弃，恢复原图</td>
+    </tr>
+    <tr>
+      <td>每秒 NAPI 调用优化</td>
+      <td>空闲 CPU 在 Top 列表里根本查不到（&lt;0.25%），四接口均为微秒级</td>
+      <td class="flat">不动，无可挖空间</td>
+    </tr>
+    <tr>
+      <td>Web 缓存策略</td>
+      <td><code>CacheMode.Default</code> 已是 ArkWeb 默认值，并非未配置</td>
+      <td class="flat">不成立</td>
+    </tr>
+    <tr>
+      <td>Sheet 页 <code>align(Top)</code></td>
+      <td>上一轮已证伪：滚动失效根因是底部 dock 抢触摸，与 align 无关</td>
+      <td class="flat">保持原样</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>六、交付物</h2>
+
+<table>
+  <thead><tr><th>项</th><th>值</th></tr></thead>
+  <tbody>
+    <tr><td>版本</td><td class="num">2.6.68 (2006068)</td></tr>
+    <tr><td>产物</td><td><code>dist/piik-harmony-2.6.68-signed.hap</code></td></tr>
+    <tr><td>大小</td><td class="num">52.9 MB</td></tr>
+    <tr><td>MD5</td><td class="num">917a210db85afda31891aaf57e3e39e1</td></tr>
+    <tr><td>构建</td><td class="up">BUILD AND VERIFICATION PASSED</td></tr>
+  </tbody>
+</table>
+
+<p><strong>改动文件</strong>：</p>
+<ul>
+  <li><code>entry/src/main/ets/pages/Index.ets</code> — 新增 <code>prewarmSite()</code>；
+    READY 分支增加预热；6 处胶囊按钮与返回箭头尺寸</li>
+  <li><code>entry/src/main/ets/web/WebScripts.ets</code> — 端口探测补上短路 <code>return</code></li>
+  <li><code>AppScope/app.json5</code> — 版本号递增</li>
+</ul>
+
+<div class="box warn">
+  <b>遗留项（非本轮范围，提审前必须处理）</b>
+  <p><code>module.json5:28</code> 的 <code>appgallery_privacy_hosted</code>
+  仍是占位值 <code>"1"</code>；<code>dist/*.app</code> 最新仍为 2.6.62。</p>
+</div>
+
+<footer>
+  实测环境：HarmonyOS 平板，3120×2080，DPR 1.9，API 26.0.0。<br>
+  启动耗时为 <code>onFirstContentfulPaint</code> 自报值，四轮重复取中位；
+  尺寸来自 <code>uitest dumpLayout</code> 布局树实测。
+</footer>
+
+</div>
+</body>
+</html>

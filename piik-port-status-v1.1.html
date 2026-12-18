@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piik 鸿蒙移植 · v1.1.0 实施与验证报告</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --ink:#1a2230; --ink2:#4a5668; --ink3:#7b8798;
+    --line:#e3e7ee; --brand:#1f5fd0; --ok:#12805c; --warn:#a86a00; --bad:#c0392b;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.75 -apple-system,"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:40px 28px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--ink3);font-size:13.5px;margin-bottom:26px}
+  h2{font-size:18px;margin:38px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+  h3{font-size:14.5px;margin:22px 0 8px;color:var(--ink2)}
+  p{margin:10px 0}
+  code,.mono{font-family:var(--mono);font-size:12.5px;background:#eef2f7;border-radius:4px;padding:1px 5px}
+  pre{background:#0f1720;color:#d7e2ef;border-radius:10px;padding:14px 16px;overflow:auto;
+    font-family:var(--mono);font-size:12px;line-height:1.65}
+  pre .c{color:#7d8fa6}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px;background:var(--card)}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f0f3f8;font-weight:600;font-size:13px}
+  td.n{font-family:var(--mono);font-size:12px;white-space:nowrap}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  .kpi{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+  .kpi div{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:12px 14px}
+  .kpi b{display:block;font-size:20px;font-family:var(--mono);letter-spacing:-.02em}
+  .kpi span{font-size:12px;color:var(--ink3)}
+  .ok{color:var(--ok);font-weight:600}
+  .warn{color:var(--warn);font-weight:600}
+  .bad{color:var(--bad);font-weight:600}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:20px;border:1px solid var(--line);
+    background:#f4f6fa;color:var(--ink2);font-family:var(--mono)}
+  .tag.done{background:#e8f6ef;border-color:#bfe6d4;color:var(--ok)}
+  .tag.todo{background:#fdf3e3;border-color:#f0dcb8;color:var(--warn)}
+  .tag.block{background:#fdeceb;border-color:#f3c9c5;color:var(--bad)}
+  ul{margin:8px 0 8px 20px;padding:0}
+  li{margin:5px 0}
+  .foot{margin-top:44px;color:var(--ink3);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Piik 鸿蒙端移植 · v1.1.0 实施与验证报告</h1>
+<div class="sub">
+  基线：Piik（TNTcraftHIM，MIT）· 鸿蒙 HUAWEI MatePad Edge / HarmonyOS 7.0.0.111 / API 26 ·
+  工程 <code>piik-harmony</code> v1.1.0 · 出包 2026-11-14 20:2x
+</div>
+
+<div class="kpi">
+  <div><b>1.73 MB</b><span>HAP（17 条目，含 4 个 rawfile JS/HTML）</span></div>
+  <div><b>19 / 19</b><span>基址改写单测（L0-1）</span></div>
+  <div><b>11 / 11</b><span>缩放内核单测（L0-2 / L0-3）</span></div>
+  <div><b>10.7 ms</b><span>默认档 1560×1040 转换耗时</span></div>
+</div>
+
+<h2>1. 结论先行</h2>
+<p>
+本轮把「原生采集 → 缩放 → 跨语言通道 → 页面侧 MediaStreamTrack → piik 前端可直接调用的
+<code>getDisplayMedia</code>」这条链路补完了，并且把 piik 原版前端作为远程页面接入（上游零改动）。
+工程构建通过、产物一致性校验通过、两套离线单测全绿。
+</p>
+<p>
+<strong>没有完成的是「真机跑起来」和「连真 piik-server 收流」</strong>——原因不在代码，在环境：
+本机 <code>hdc list targets</code> 恒为 <code>[Empty]</code>、<code>tconn</code> 报 <code>Connect failed</code>，
+沙箱内无法装机（详见 §6）。所以本报告的定位是「可出包、可判定的部分全部判定完，剩下两件事必须在你手上的一次装机里收口」。
+</p>
+
+<h2>2. 计划与工程的三处冲突（先说问题，再说怎么处理）</h2>
+
+<h3>冲突 1：上游快照不完整，v2 计划里「加载 piik 原版前端」无法按原样执行</h3>
+<p>
+<code>upstream/</code> 只有 18 个 TS 文件（4,678 行），缺 <code>shared/protocol</code>（zod schema）、
+<code>lib/api</code>、<code>room-voice</code> 等 21 个被 import 的模块，也没有 React 构建产物
+<code>internal/server/webassets/dist</code>。这意味着两件事不能做：
+</p>
+<ul>
+  <li>不能在端内「托管一份 piik 前端」——没有可托管的产物；</li>
+  <li>不能自己拼信令报文——<code>authenticate</code> 的字段与 <code>SIGNALING_PROTOCOL</code> 常量都在缺失的 <code>shared/protocol</code> 里，
+      猜字段等于造假，违反「不编造 API」的底线。</li>
+</ul>
+<p><strong>处理</strong>：改为「注入壳 + 远程加载」。App 提供一个服务器地址输入，直接把
+<code>http://&lt;IP&gt;:8787/</code> 加载进 ArkWeb，让 piik 自己的前端跑完房间/信令/SFU 订阅；
+我们只在页面脚本之前注入 4 个钩子（§3）。这样既不需要前端产物，也不需要知道协议字段。
+</p>
+
+<h3>冲突 2：v2 把 1080p（1920×1280）定为 V1 门槛，实测这台机器扛不住 30 fps</h3>
+<p>
+缩放内核单测（同机原生执行）结果：1920×1280 走「非整数比面积平均」需 <b>29.6 ms/帧</b>，
+而 30 fps 的总预算是 33 ms，采集 + 跨语言拷贝还没算进去；1560×1040 走「2×2 整数盒式」只需
+<b>10.7 ms</b>（且是 3120×2080 的精确一半，3:2 不变形）。
+</p>
+<p><strong>处理</strong>：默认档改成 1560×1040，1920×1280 保留为可选档（面板实时显示 <code>convAvg</code>，让真机数据说话）。
+这与 v2 §4.2 自己写的「缩放 CPU 超标时退这一档」一致，只是把默认值提前了。同时给 Debug 构建强制 <code>-O2</code>——
+hvigor 默认 Debug 是 <code>-O0</code>，会让内核慢 3~4 倍，直接掉到 30 fps 以下。
+</p>
+
+<h3>冲突 3：v2 首选拓扑 B（同源 HTTPS 反代），但工程里一条远程加载路径都没有</h3>
+<p>
+v1.0.3 的 <code>session.html</code> 只是自检页，从未加载过外部 URL，也没有
+<code>javaScriptOnDocumentStart</code>。<strong>处理</strong>：本轮补上「自检 / 远程」双模式 +
+documentStart 注入 + 端口生命周期管理，并保留拓扑 A 需要的网络基址改写层（远程模式下自动不生效）。
+</p>
+
+<h2>3. 本轮实现的模块</h2>
+
+<table>
+  <tr><th style="width:150px">模块</th><th style="width:74px">状态</th><th>做了什么 / 关键约束</th></tr>
+  <tr>
+    <td><code>piik_scaler.h/.cpp</code><br><span class="tag">新增</span></td>
+    <td><span class="tag done">完成</span></td>
+    <td>从引擎抽出的纯 C++ 缩放内核：RGBA→I420 同时缩放。<b>直通</b>（同尺寸）/ <b>2×2 整数盒式</b>（精确一半，零除法）/ <b>面积平均</b>（任意比例，整数倒数 2^24/n，误差 ≤1）。抽出来的唯一理由是它必须能在 PC 上跑单测。</td>
+  </tr>
+  <tr>
+    <td><code>piik_engine</code></td>
+    <td><span class="tag done">完成</span></td>
+    <td>采集与输出解耦：采集始终按屏幕原生 3120×2080 取，输出在原生侧缩到目标尺寸（跨语言通道 9.74 MB → 2.43 MB/帧）。新增 <b>33 ms 帧时钟</b>（屏幕静止时只递增序号、不复制像素）、<b>拉帧 p95</b>、<b>丢帧计数</b>、<b>运行中改输出尺寸</b>（<code>setOutput</code>，画质档热切换不重启采集）。转换在锁外完成，锁内只做指针 swap，避免 10~30 ms 的缩放堵住消费者的拉帧。</td>
+  </tr>
+  <tr>
+    <td><code>piik-runtime.js</code><br><span class="tag">新增</span></td>
+    <td><span class="tag done">完成</span></td>
+    <td>页面侧运行时：WebMessagePort 一问一答（天然背压）→ <code>VideoFrame</code> → <code>MediaStreamTrackGenerator</code>；音频 s16le → <code>AudioData</code>，失败退 <code>AudioContext</code> 排期。<b>刻意不给 <code>getSettings()</code> 返回 <code>displaySurface</code></b>——给了就会进 piik 的 Processor→Generator 隔离分支，<code>applyConstraints</code> 打到 generator 轨上 reject，<code>finally</code> 里 stop 掉轨道，观众端全黑（v2 §3.3 的 R05）。</td>
+  </tr>
+  <tr>
+    <td><code>piik-net.js</code><br><span class="tag">新增</span></td>
+    <td><span class="tag done">完成</span></td>
+    <td>纯函数基址改写：<code>/signal</code>、<code>resource://rawfile/signal</code>、无前导斜杠相对路径、带查询串、https 页面自动升 wss；<code>data:</code>/<code>blob:</code>/跨域绝对地址一律不动。有 19 例单测。</td>
+  </tr>
+  <tr>
+    <td><code>piik-shim.js</code><br><span class="tag">新增</span></td>
+    <td><span class="tag done">完成</span></td>
+    <td>四个断点一次处理：<b>①</b> <code>navigator.mediaDevices</code> 缺失时合成（http 页面里整个对象不存在，piik 的 <code>captureDisplay()</code> 第一行就抛）；<b>②</b> 接管 <code>getDisplayMedia</code> 返回原生流；<b>③</b> 网络基址改写（仅 resource/file 页面启用）；<b>④</b> 握手后抬高 <code>maxBitrate</code> 并锁 <code>maintain-resolution</code>。所有包装幂等，重复注入不会二次包装 <code>RTCPeerConnection</code>。</td>
+  </tr>
+  <tr>
+    <td><code>session.html</code></td>
+    <td><span class="tag done">重写</span></td>
+    <td>不再自己实现采集，改为调 <code>__piikShim.getDisplayStream()</code>——<b>自检路径与真 piik 路径完全同一条</b>，自检过了就说明 shim 可用。新增质量档、共享源单测（3 秒后校验轨道是否被 stop）、服务器地址打开、注入壳状态面板。</td>
+  </tr>
+  <tr>
+    <td><code>Index.ets</code></td>
+    <td><span class="tag done">重写</span></td>
+    <td>documentStart 注入（配置 → net → runtime → shim，顺序不能换）；自检/远程双模式；首次共享隐私二次确认（<code>CustomDialog</code>）；服务器地址规范化（补 <code>http://</code> 与 <code>:8787</code>，不猜路径）；换页时关闭旧端口；诊断面板追加注入壳实时状态。</td>
+  </tr>
+  <tr>
+    <td><code>tools/</code> + <code>dist/install.sh</code><br><span class="tag">新增</span></td>
+    <td><span class="tag done">完成</span></td>
+    <td>一键验证 <code>tools/verify.sh</code>（6 步）、缩放单测、网络单测、版本单一真源校验、rawfile 重建校验、装机脚本。</td>
+  </tr>
+</table>
+
+<h2>4. 验证证据（全部本机可复现）</h2>
+
+<h3>4.1 缩放内核（L0-2 / L0-3）</h3>
+<pre><span class="c">$ sh tools/verify.sh</span>
+=== Piik 缩放内核单测 ===
+PASS  L0-2 1920x1280 I420 尺寸断言        Y=2457600 U=V=614400 total=3686400
+PASS  L0-2 1560x1040 I420 尺寸断言        1560x1040=2433600
+PASS  参数：src=null 返回 -1
+PASS  参数：奇数高返回 -1（I420 硬要求）
+PASS  参数：stride 小于一行返回 -1
+PASS  Sanitize：超过采集尺寸时钳到采集尺寸  3120x2080
+PASS  L0-3 3120x2080 → 1920x1280（通用面积平均） maxdiff=1 psnr=65.2dB  29.6ms
+PASS  L0-3 3120x2080 → 1560x1040（2x 盒式快路）  maxdiff=0 psnr=99.0dB  10.7ms
+PASS  L0-3 3120x2080 → 同尺寸（直通）             maxdiff=1 psnr=65.1dB  12.2ms
+PASS  L0-3 2560x1600 → 1920x1200（非整数比）     maxdiff=1 psnr=67.3dB  23.0ms
+PASS  L0-3 1280x720 → 854x480（降档路径）        maxdiff=1 psnr=62.3dB   4.4ms
+=== 全部通过（失败 0 项）===</pre>
+<p>
+这两个数字（29.6 / 10.7）直接决定了默认档位，也顺带暴露了两个会被真机掩盖的 bug——
+<b>用 float 做归一</b>导致灰阶误差 ±30（6.6e8 超出 24 位尾数），
+<b>色度按目标像素等权平均</b>导致高频条纹色度整体偏移（maxdiff 33）。单测是拿「double 参考实现」逐像素比的，
+不是「能编译就算过」。
+</p>
+
+<h3>4.2 基址改写（L0-1）</h3>
+<pre><span class="c">$ node tools/test-net.cjs</span>
+PASS 1  /signal（相对）                    → ws://192.168.1.10:8787/signal
+PASS 2  resource://rawfile/signal          → ws://192.168.1.10:8787/signal
+PASS 3  /signal?room=abc                   → ws://192.168.1.10:8787/signal?room=abc
+PASS 5  https 页面里 ws 必须升 wss          → wss://piik.local/signal
+PASS 6  /api/x                             → http://192.168.1.10:8787/api/x
+PASS 8  相对路径无前导斜杠                  → http://192.168.1.10:8787/api/x
+PASS 9/10/11 data: / blob: / 跨域绝对地址    → 原样返回
+PASS 12 base 带子路径不重复拼接
+=== 全部通过 ===</pre>
+
+<h3>4.3 出包与产物一致性</h3>
+<pre>BUILD SUCCESSFUL（hvigor，含 BuildNativeWithNinja）
+HAP 1,731,456 B · 17 条目 · minAPITarget 260000026 · deviceTypes phone/tablet/2in1
+libs/arm64-v8a/libentry.so            97,224 B
+ets/modules.abc                       90,872 B
+resources/rawfile/session.html        20,839 B
+resources/rawfile/piik-runtime.js     15,880 B
+resources/rawfile/piik-shim.js        12,292 B
+resources/rawfile/piik-net.js          5,068 B
+
+<span class="c"># 版本单一真源（S5-T02）</span>
+Index.ets 1.1.0 · napi kVersion 1.1.0 · app.json5 1.1.0 · HAP module.json 1.1.0 · .so 命中 1
+<span class="c"># rawfile 重建校验（S5-T03）：4 个文件源与包内字节数逐一相等</span></pre>
+
+<h2>5. 与原平台的功能对照</h2>
+<table>
+  <tr><th style="width:190px">能力</th><th style="width:90px">原平台</th><th style="width:90px">鸿蒙端</th><th>说明</th></tr>
+  <tr><td>屏幕共享取流</td><td>getDisplayMedia</td><td>原生采集 + shim</td><td>调用点完全一致，piik 代码零改动</td></tr>
+  <tr><td>编码</td><td>浏览器 H.264/VP8</td><td>ArkWeb WebRTC</td><td>沿用同一套 Chromium 编码器；H264 优先由 piik 自己设，shim 只在不冲突时补</td></tr>
+  <tr><td>画质档</td><td>720p30/1080p30/1080p60</td><td>均衡 1560 / 1080p / 原画</td><td>1560×1040 是本机跑满 30 fps 的档；1080p 保留但会掉帧</td></tr>
+  <tr><td>系统声音</td><td>getDisplayMedia audio</td><td>OH_ALL_PLAYBACK + 混音</td><td>s16le 48k 2ch，两路饱和相加</td></tr>
+  <tr><td>麦克风</td><td>getUserMedia</td><td>OH_MIC + 混音</td><td>需运行时授权；未授权自动退回仅系统声</td></tr>
+  <tr><td>房间/信令/SFU</td><td>piik 前端</td><td>同一个 piik 前端</td><td>远程模式加载原版页面，不经我们的代码</td></tr>
+  <tr><td>远程控制 / 剪贴板 / 文件传输</td><td>Windows 专有 / 上游本身没有</td><td><span class="bad">不做</span></td><td>三方应用无法向他人窗口注入输入事件；剪贴板与文件传输在快照里根本不存在</td></tr>
+</table>
+
+<h2>6. 未完成项与阻塞（必须由你收口）</h2>
+
+<table>
+  <tr><th style="width:150px">项</th><th style="width:84px">状态</th><th>原因 / 下一步</th></tr>
+  <tr>
+    <td>装机与真机运行</td>
+    <td><span class="tag block">阻塞</span></td>
+    <td>本机 <code>hdc list targets</code> = <code>[Empty]</code>，<code>tconn 127.0.0.1:37415</code> = <code>Connect failed</code>；根因是 <code>~/.harmony/hdckey</code> 为加密私钥，hdc 解不开。已写 <code>dist/install.sh</code>（含无线调试提示、UDID 比对、安装、启动、取 trace）。</td>
+  </tr>
+  <tr>
+    <td>连真 piik-server 收流（S3）</td>
+    <td><span class="tag todo">待验</span></td>
+    <td>本沙箱不能运行 Go（<code>/tmp</code>、<code>/storage</code> 禁 exec），需要你在局域网主机起 <code>piik-server</code>，用第二台设备浏览器进房间收流。<b>这是唯一还没被证明的一环</b>：注入壳能不能顶替真 <code>getDisplayMedia</code>，必须在真页面里看一次。</td>
+  </tr>
+  <tr>
+    <td>后台保活 5 分钟 / 30 分钟长稳（S4）</td>
+    <td><span class="tag todo">待验</span></td>
+    <td>代码侧只有 <code>backgroundModes:["audioRecording"]</code> 与 KEEP_BACKGROUND_RUNNING 权限，未接 <code>backgroundTaskManager</code>；长稳必须真机跑。</td>
+  </tr>
+  <tr>
+    <td>4K 3120×2080@25（X1 stretch）</td>
+    <td><span class="tag todo">未做</span></td>
+    <td>按 v2 单列。当前「原画」档能做到 3120×2080 输出（12.2 ms 直通），但 25 fps 门槛未验。</td>
+  </tr>
+</table>
+
+<h2>7. 怎么用</h2>
+<pre><span class="c"># 一键验证（6 步：语法 / 网络单测 / 缩放单测 / 构建 / 版本 / rawfile）</span>
+sh tools/verify.sh
+
+<span class="c"># 只跑离线判据（不构建）</span>
+sh tools/verify.sh --skip-build
+
+<span class="c"># 装机（必须在真实终端，沙箱跑不了）</span>
+sh dist/install.sh
+hdc shell hilog -T PiikApp        <span class="c"># 看注入与端口日志</span>
+hdc shell hilog -T PiikEngine     <span class="c"># 看采集/缩放/补帧</span></pre>
+
+<p><b>端内操作路径：</b></p>
+<ol>
+  <li>打开 App → 顶部「服务器」填 <code>192.168.1.10:8787</code> → 点「打开」；</li>
+  <li>页面加载完成后，在 piik 自己的界面里建房间 → 点共享；</li>
+  <li>系统弹录屏授权 → 允许 → 出现「开始共享屏幕」二次确认 → 同意；</li>
+  <li>看顶部状态栏：<code>out=1560x1040</code>、<code>convAvg</code>、<code>rep</code>（补帧数）是否正常；</li>
+  <li>要回到纯本机自检：点「自检」→「开始回环」，同页双 PC 收自己的桌面。</li>
+</ol>
+
+<h2>8. 下一步建议（按性价比排序）</h2>
+<ol>
+  <li><b>一次装机验多项</b>：把「远程页面 + 共享 + 回环 + 音频」放在同一轮里跑，把 <code>hilog</code> 和诊断面板一起截图回来。装机一轮 0.5~1 人日，别拆成 4 轮。</li>
+  <li>若远程页面共享失败，先看诊断面板里的 <code>【注入壳】</code> JSON：<code>hasGetDisplayMedia</code>、<code>sharing</code>、<code>sender.applied</code> 三个字段基本能定位到「shim 没装上 / 装上没出流 / 出流但参数没抬上去」。</li>
+  <li>若 <code>convAvg</code> 真机 <span class="mono">&lt; 8 ms</span>，可以放心把默认档换回 1080p（改 <code>QUALITY[0]</code> 一处即可）。</li>
+</ol>
+
+<div class="foot">
+  工程：<code>/storage/Users/currentUser/WorkBuddy/piik/piik-harmony</code> ·
+  报告生成于 2026-11-14 · 所有数字均来自本机实测输出，未使用推测值。
+</div>
+
+</div>
+</body>
+</html>

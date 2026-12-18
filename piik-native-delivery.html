@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piik 鸿蒙原生版 · 独立工程交付</title>
+<style>
+  :root{
+    --bg:#f6f8fb; --card:#fff; --ink:#16202e; --ink2:#44536a; --ink3:#7a8798;
+    --line:#e2e8f1; --brand:#1f5fd0; --ok:#0f7f5b; --warn:#9a6400; --bad:#b53229;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.75 -apple-system,"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1000px;margin:0 auto;padding:44px 28px 90px}
+  h1{font-size:26px;margin:0 0 8px;letter-spacing:-.01em}
+  .sub{color:var(--ink3);font-size:13.5px;margin-bottom:28px}
+  h2{font-size:18px;margin:42px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+  h3{font-size:14.5px;margin:24px 0 8px;color:var(--ink2)}
+  p{margin:10px 0}
+  code{font-family:var(--mono);font-size:12.5px;background:#eef2f8;border-radius:4px;padding:1px 5px}
+  pre{background:#0e1620;color:#d6e2f0;border-radius:10px;padding:14px 16px;overflow:auto;
+    font-family:var(--mono);font-size:12px;line-height:1.65}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px;background:var(--card)}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#eff3f9;font-weight:600;font-size:13px}
+  td.n{font-family:var(--mono);font-size:12px;white-space:nowrap}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  .kpi{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+  .kpi div{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .kpi b{display:block;font-size:18px;font-family:var(--mono);letter-spacing:-.02em}
+  .kpi span{font-size:12px;color:var(--ink3)}
+  .ok{color:var(--ok);font-weight:600}
+  .warn{color:var(--warn);font-weight:600}
+  .bad{color:var(--bad);font-weight:600}
+  ul{margin:8px 0 8px 20px;padding:0}
+  li{margin:5px 0}
+  .note{background:#fbfaf3;border:1px solid #ece2c6;border-radius:10px;padding:12px 16px;margin:14px 0;font-size:13.5px}
+  .flow{background:#0e1620;color:#d6e2f0;border-radius:10px;padding:16px 18px;font-family:var(--mono);
+    font-size:11.5px;line-height:1.85;white-space:pre;overflow:auto}
+  .foot{margin-top:46px;color:var(--ink3);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Piik 鸿蒙原生版 · 独立工程交付</h1>
+<div class="sub">工程 <code>piik-harmony-native</code> · 包名 <code>space.liusha.piiknative</code> · API 26 · 与原 ArkWeb 壳工程零交叉</div>
+
+<div class="kpi">
+  <div><b>1.0.1</b><span>versionName / code 1000001</span></div>
+  <div><b>52.9 MB</b><span>签名 HAP</span></div>
+  <div><b class="ok">PASSED</b><span>构建 + 全项校验</span></div>
+  <div><b class="warn">未真机</b><span>无设备连接</span></div>
+</div>
+
+<h2>一、为什么是「新的」原生版</h2>
+
+<p>原工程 <code>piik-harmony-app</code> 是一个 <b>ArkWeb 壳</b>：整页只有 <code>Web{}</code> 加四个底部面板，房间界面、邀请、聊天全部来自 Web UI。新工程把 <b>壳本身</b>改成了 ArkTS 原生控制台。</p>
+
+<table>
+<tr><th>能力</th><th>原 ArkWeb 壳</th><th>原生版</th></tr>
+<tr><td>启动落地面</td><td>Web</td><td class="ok">ArkUI 原生</td></tr>
+<tr><td>采集状态 / 结论</td><td>底部一行文本</td><td class="ok">原生状态卡 + 分色判定</td></tr>
+<tr><td>本机预览</td><td>面板内嵌（与日志互斥）</td><td class="ok">主页常驻卡片</td></tr>
+<tr><td>日志查看</td><td>Web 壳内面板</td><td class="ok">原生 List + 级别筛选 + 搜索 + 暂停</td></tr>
+<tr><td>功能自检</td><td>Web 壳内面板</td><td class="ok">原生分组列表</td></tr>
+<tr><td>设置 / 邀请 / 诊断</td><td>Web 壳内面板</td><td class="ok">原生面板 + 一键复制</td></tr>
+<tr><td>房间页（观众/媒体协商）</td><td>Web</td><td class="warn">仍需 Web（按需覆盖层）</td></tr>
+</table>
+
+<div class="note">
+<b>房间页为什么还是 Web：</b>Piik 的媒体协商（WebRTC / SFU 信令）实现在 <code>src/client</code> 的 JS  bundle 里，而 ArkTS 至今<b>没有 WebRTC API</b>。把房间也原生化必须重写 Go 侧的信令与媒体栈 —— 那会改动原版。所以边界划在：<b>能原生的全部原生，剩下必须 Web 的那一块收进一个按需打开的覆盖层</b>。
+</div>
+
+<h2>二、互不影响的三道隔离</h2>
+
+<table>
+<tr><th>隔离项</th><th>原工程</th><th>新工程</th></tr>
+<tr><td>工程目录</td><td class="n">piik-harmony-app/</td><td class="n">piik-harmony-native/</td></tr>
+<tr><td>包名</td><td class="n">space.liusha.piik</td><td class="n">space.liusha.piiknative</td></tr>
+<tr><td>签名 profile</td><td class="n">default_piik-harmony-app_li0h…</td><td class="n">default_piik-harmony-native_rQaX…</td></tr>
+<tr><td>构建脚本</td><td class="n">build-piik.sh</td><td class="n">build-native.sh</td></tr>
+<tr><td>校验目录</td><td class="n">.build-check/</td><td class="n">.build-check-native/</td></tr>
+</table>
+
+<p>设备上是<b>两个独立应用</b>，可并存、可单独卸载。实测原工程三个关键文件的修改时间仍停在 19:19–19:55，本次所有改动都在 20:26 之后。</p>
+
+<h2>三、原生控制台的结构</h2>
+
+<div class="flow">ConsoleBody
+├─ PreviewCard     采集预览（OH_ORIGINAL_STREAM 原始像素 → PixelMap）
+│                  帧计数 / 停止预览 / 单会话占用提示
+├─ VerdictCard     结论（7 态分色）+ 音频提示 + 权限提示 + 选择器提示
+├─ MetricsCard     状态 / 端口 / 本机地址 / 麦克风 / 预览帧 / 日志大小
+└─ ActionsCard     选择共享源 · 复制邀请地址 · 复制诊断 · 屏幕权限 · 打开房间页
+Strip（底部，互斥四面板）
+├─ 控制台 · 日志 · 自检 · 设置          材质承载层（API 26 沉浸光感）
+└─ 房间页 = 全屏覆盖层（WebRTC 必需）</div>
+
+<h3>结论七态</h3>
+<p>把三个「看起来一样」的失败拆开，这是原生版的核心价值：</p>
+<table>
+<tr><th>kind</th><th>文案</th><th>为什么单列</th></tr>
+<tr><td class="n">canceled</td><td>已取消授权，共享未开始（不是采集失败）</td><td>与失败共用文案会被误判为 bug</td></tr>
+<tr><td class="n">failed</td><td>采集失败 stage/code: n</td><td>唯一带平台码的态</td></tr>
+<tr><td class="n">denied</td><td>系统拒绝屏幕采集授权（无错误码可指）</td><td>没有码可查，不该让用户找码</td></tr>
+<tr><td class="n">silent</td><td>采集已启动但零帧：…</td><td>会话建立但无数据，最易被当成「按钮坏了」</td></tr>
+<tr><td class="n">live</td><td>采集中 state=streaming frames=…</td><td>正常态</td></tr>
+<tr><td class="n">starting</td><td>strat= 各分支译文</td><td>选择器未挂载 / 被拒 / 无回调等 6 种</td></tr>
+<tr><td class="n">idle</td><td>（空）</td><td>尚未开始</td></tr>
+</table>
+
+<h2>四、构建与校验结果</h2>
+
+<pre>=== offline layout tests ===        PASS
+=== offline picker policy tests === PASS
+=== offline preview math tests ===  PASS
+
+=== verify native symbols ===       18/18 ok
+  StartPreview StopPreview CopyPreview PreviewStats LastPreviewError
+  VideoStreamsActive EvenFloor DownsampleFactor FrameByteSize RgbaToI420
+  PreviewRunning DecidePickerRetry CaptureAttemptLog CaptureDropStats
+  CaptureDisplayInfo CaptureConsentOutcome MicDiagnostics
+
+=== verify linked libraries ===
+  libnative_buffer.so            linked
+  libnative_avscreen_capture.so  linked
+  libpiikcore.so packaged 47,717,384 bytes
+
+=== verify ArkTS markers ===        26/26 ok
+  控制台/预览/指标/自检/设置/共享源/邀请/诊断/权限/房间页
+  previewStart previewFrame previewStats previewError
+  captureAttemptLog captureDropStats captureDisplayInfo
+  consentOutcome micDiagnostics selfCheck presentPicker
+  piik-probe:  piik:client-launch:v1  stage-aspect
+  已取消授权  采集已启动但零帧  采集失败
+
+=== 房间页与原生控制台共存 ===      ok
+BUILD AND VERIFICATION PASSED</pre>
+
+<h3>签名核验</h3>
+<table>
+<tr><th>项</th><th>结果</th></tr>
+<tr><td>bundle-name</td><td class="n">space.liusha.piiknative <span class="ok">✓</span></td></tr>
+<tr><td>type / apl</td><td class="n">debug / normal</td></tr>
+<tr><td>issuer</td><td class="n">app_gallery</td></tr>
+<tr><td>设备白名单</td><td class="ok">3 台，与原 profile 完全一致 → 同批设备可直接安装</td></tr>
+</table>
+
+<h2>五、产物</h2>
+<table>
+<tr><th>文件</th><th>说明</th></tr>
+<tr><td class="n">dist/piik-native-1.0.1-signed.hap</td><td>52,899,972 B<br>sha256 <code>83a9ea6a…5dc70f</code></td></tr>
+<tr><td class="n">piik-harmony-native/</td><td>独立工程源码</td></tr>
+<tr><td class="n">build-native.sh</td><td>构建 + 全项校验</td></tr>
+</table>
+
+<h3>安装</h3>
+<pre>hdc install dist/piik-native-1.0.1-signed.hap
+# 与原 Piik 并存，各自独立</pre>
+
+<h2>六、未验证项（如实标注）</h2>
+<ul>
+<li><b class="warn">真机未验证。</b><code>hdc list targets</code> 返回空，无设备连接。原生控制台的渲染、预览帧率、沉浸光感观感、面板手势均未实测。</li>
+<li><b class="warn">签名工具缺失。</b>本机全盘无 <code>hap-sign-tool*.jar</code>，无法跑官方 <code>verify-app</code>；已用「p7b 包名 + 设备白名单 + hvigor SignHap 正常执行」三条结构性证据替代。</li>
+<li><b class="warn">房间页未改。</b>观众端界面仍是原 Web UI，本次未触碰 Go 侧与前端 bundle。</li>
+<li><b>低算力档材质观感</b>需真机确认：SDK 明确 <code>systemMaterial</code> 会影响 <code>backgroundColor</code>，承载层一律透明，低档是否仍成立无法离屏验证。</li>
+</ul>
+
+<div class="foot">
+Piik 鸿蒙原生版 · 独立工程 <code>piik-harmony-native</code> · 构建脚本 <code>build-native.sh</code> · 生成于 2026-11-18
+</div>
+
+</div>
+</body>
+</html>

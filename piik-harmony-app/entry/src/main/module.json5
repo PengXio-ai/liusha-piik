@@ -1,0 +1,146 @@
+{
+  "module": {
+    "name": "entry",
+    "type": "entry",
+    "description": "$string:module_desc",
+    "mainElement": "EntryAbility",
+    "deviceTypes": [
+      "phone",
+      "tablet",
+      "2in1"
+    ],
+    "deliveryWithInstall": true,
+    "installationFree": false,
+    "pages": "$profile:main_pages",
+    "metadata": [
+      // Registers the app with AppGallery's hosted privacy statement service.
+      // Without this the privacyManager API answers 1006700003 ("app does not
+      // use privacy manager service"), no standardised consent pop-up can be
+      // raised, and the permission dialogs below would fire with no consent on
+      // record — which is a rejection at review.
+      //
+      // The value is the agreement id assigned by AGC (协议服务 → 新建协议 →
+      // 隐私政策). Placeholder until that page exists: with "1" the app still
+      // builds and runs, privacyManager just reports "not configured" and the
+      // gate in Index.ets stands aside, so device testing is unaffected.
+      {
+        "name": "appgallery_privacy_hosted",
+        "value": "1"
+      },
+      // network_config.json is NOT declared here on purpose. The file only has
+      // to exist at resources/base/profile/network_config.json to take effect —
+      // that is the documented mechanism, and cleartext HTTP is permitted by
+      // default anyway, so this file only pins the intent explicitly.
+      //
+      // Declaring it as metadata with a "resource" key breaks `assembleApp`:
+      // the packing tool runs every resource-bearing metadata entry through
+      // ParseModuleMetadatasToDistroFilter, reads network_config.json as if it
+      // were a distribution filter, gets a null root, and aborts with
+      // "Check Haps Is Valid verify failed" (error 10016006). The .hap still
+      // builds and signs fine, so the failure only shows up when packaging the
+      // .app for AppGallery.
+      {
+        // Turns on the API 26 immersive system material for this app. With
+        // "disable" here, material set from code does not render at all and there
+        // is no way around it; "enable" is what lets the bottom panels and the
+        // status strip carry a real system material instead of a flat fill.
+        // PiikMaterial.ets reads this state instead of assuming it.
+        "name": "ohos.arkui.UIMaterial.state",
+        "value": "enable"
+      }
+    ],
+    "abilities": [
+      {
+        "name": "EntryAbility",
+        "srcEntry": "./ets/entryability/EntryAbility.ets",
+        "description": "$string:EntryAbility_desc",
+        "icon": "$media:app_icon",
+        "label": "$string:EntryAbility_label",
+        "startWindowIcon": "$media:app_icon",
+        "startWindowBackground": "$color:start_window_background",
+        // The enhanced start window (API 19+) is configured with the background
+        // colour and nothing else. That is the whole point: the system start
+        // window cannot animate — every field it accepts is a still image — so
+        // the only way to make the brand mark's own motion the first thing on
+        // screen is to keep this layer a flat colour and let the first ArkUI
+        // frame draw the mark over it. Both are #242A34, so the handover is
+        // invisible. Configuring `startWindow` also retires the two fields
+        // above at runtime; they stay because the schema still requires them.
+        "startWindow": "$profile:start_window",
+        "exported": true,
+        // Floating is what makes this usable on a 2-in-1: without it the App is
+        // forced full screen on a desktop and the window can never be placed
+        // beside the browser it is meant to accompany. Split keeps the
+        // phone/tablet split-screen gesture working.
+        "supportWindowMode": [
+          "fullscreen",
+          "split",
+          "floating"
+        ],
+        // The floor the layout is actually written for, in vp. Every panel is a
+        // share of the window plus the navigation-bar inset, so below roughly
+        // this size the share no longer fits its own header and footer — the
+        // buttons scroll away and the panel becomes a wall of clipping. Stating
+        // the floor here makes the window manager refuse the size instead of
+        // letting the user drag into a broken layout.
+        "minWindowWidth": 340,
+        "minWindowHeight": 500,
+        // Screen sharing is only useful when the app that is being shared has
+        // focus, which means Piik is necessarily in the background for the whole
+        // session. Without a long-running task the system suspends the process as
+        // soon as the user switches away, screen capture stops, and the viewers
+        // are left with the last frame — which reads as "it never captured the
+        // page". audioRecording is the mode the media guide pairs with
+        // AVScreenCapture, because capture also opens the microphone source.
+        "backgroundModes": [
+          "audioRecording"
+        ],
+        "skills": [
+          {
+            "entities": [
+              "entity.system.home"
+            ],
+            "actions": [
+              "action.system.home"
+            ]
+          }
+        ]
+      }
+    ],
+    "requestPermissions": [
+      {
+        "name": "ohos.permission.INTERNET"
+      },
+      {
+        "name": "ohos.permission.GET_NETWORK_INFO"
+      },
+      {
+        "name": "ohos.permission.MICROPHONE",
+        "reason": "$string:microphone_reason",
+        "usedScene": {
+          "abilities": [
+            "EntryAbility"
+          ],
+          "when": "inuse"
+        }
+      },
+      {
+        "name": "ohos.permission.CAMERA",
+        "reason": "$string:camera_reason",
+        "usedScene": {
+          "abilities": [
+            "EntryAbility"
+          ],
+          "when": "inuse"
+        }
+      },
+      {
+        // Required by the AVScreenCapture guide together with MICROPHONE. The
+        // permission lets the app keep the capture running after it leaves the
+        // foreground; without it the recorder is stopped by the system and the
+        // share silently freezes.
+        "name": "ohos.permission.KEEP_BACKGROUND_RUNNING"
+      }
+    ]
+  }
+}

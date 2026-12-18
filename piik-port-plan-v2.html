@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piik → HarmonyOS 完整移植计划表 v2（阶段 / WBS / 依赖 / 里程碑 / 验收 / 风险）</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --panel:#ffffff; --ink:#14181f; --ink-2:#3d4655; --ink-3:#6b7684;
+    --line:#e3e7ee; --line-2:#cfd6e2;
+    --brand:#1f5fd0; --brand-soft:#eaf1fe;
+    --ok:#0e7c4a; --ok-soft:#e6f5ee;
+    --warn:#a86200; --warn-soft:#fdf1df;
+    --bad:#b32d2d; --bad-soft:#fceceb;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.72 -apple-system,"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 28px 96px}
+  header.hero{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:30px 32px;margin-bottom:26px}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);font-weight:700}
+  h1{font-size:27px;line-height:1.3;margin:10px 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--ink-3);font-size:13.5px;margin:0}
+  .tags{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+  .tag{font-size:12px;padding:3px 9px;border-radius:99px;background:var(--brand-soft);color:var(--brand);border:1px solid #d3e2fb}
+  h2{font-size:19px;margin:44px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  h3{font-size:15.5px;margin:26px 0 8px}
+  h4{font-size:14px;margin:18px 0 6px;color:var(--ink-2)}
+  p{margin:9px 0}
+  ul,ol{margin:8px 0 8px;padding-left:22px}
+  li{margin:4px 0}
+  code{font-family:var(--mono);font-size:12.5px;background:#f1f3f7;border:1px solid var(--line);
+    padding:1px 5px;border-radius:4px;color:#243043;word-break:break-word}
+  pre{background:#12161d;color:#dfe6ef;padding:14px 16px;border-radius:10px;overflow:auto;
+    font-family:var(--mono);font-size:12.5px;line-height:1.62;margin:12px 0}
+  pre code{background:none;border:none;color:inherit;padding:0}
+  .cmt{color:#7c8b9f}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;background:var(--panel)}
+  th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+  th{background:#f3f5f9;font-weight:600;font-size:12.5px;color:var(--ink-2)}
+  tbody tr:nth-child(even){background:#fbfcfe}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin:16px 0}
+  .callout{border-left:3px solid var(--brand);background:var(--brand-soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+  .callout.ok{border-color:var(--ok);background:var(--ok-soft)}
+  .callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+  .callout.bad{border-color:var(--bad);background:var(--bad-soft)}
+  .callout p:first-child{margin-top:0}.callout p:last-child{margin-bottom:0}
+  .pill{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+  .p-ok{background:var(--ok-soft);color:var(--ok);border:1px solid #bfe6d3}
+  .p-no{background:var(--bad-soft);color:var(--bad);border:1px solid #f3cdcb}
+  .p-mid{background:var(--warn-soft);color:var(--warn);border:1px solid #f0dcb8}
+  .p-low{background:#eef1f6;color:var(--ink-3);border:1px solid var(--line-2)}
+  .p-blue{background:var(--brand-soft);color:var(--brand);border:1px solid #d3e2fb}
+  .kv{display:grid;grid-template-columns:190px 1fr;gap:2px 16px;font-size:13.5px}
+  .kv dt{color:var(--ink-3)}
+  .kv dd{margin:0;font-family:var(--mono);font-size:12.5px;word-break:break-all}
+  .gate{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+  .gatecard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .gatecard h4{margin:0 0 6px;font-size:14px}
+  .gatecard .big{font-size:20px;font-weight:800;color:var(--ok);letter-spacing:-.01em}
+  footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);color:var(--ink-3);font-size:12.5px}
+
+  /* 阶段闸门卡 */
+  .sg{position:relative;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--brand);
+    border-radius:10px;padding:14px 18px;margin:12px 0}
+  .sg.ok{border-left-color:var(--ok)} .sg.warn{border-left-color:var(--warn)} .sg.bad{border-left-color:var(--bad)}
+  .sg h3{margin:0 0 4px;font-size:15px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .sg .meta{font-size:12px;color:var(--ink-3);margin:0 0 6px;font-family:var(--mono)}
+  .sg .exit{background:#f7f9fc;border:1px dashed var(--line-2);border-radius:8px;padding:8px 12px;font-size:13px;margin-top:8px}
+  .sg .exit b{color:var(--ink-2)}
+  /* 关键路径条 */
+  .step{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:12px 0;font-family:var(--mono);font-size:12px}
+  .step .n{background:var(--brand-soft);border:1px solid #d3e2fb;color:var(--brand);
+    border-radius:6px;padding:4px 8px;white-space:nowrap}
+  .step .a{color:var(--ink-3)}
+  /* 甘特：每行独立网格，保证 22 列跨行对齐 */
+  .gantt{display:block;margin:14px 0}
+  .gantt .row{display:grid;grid-template-columns:190px repeat(22,1fr);align-items:center}
+  .gantt .h{color:var(--ink-3);text-align:center;font-size:10.5px;padding-bottom:5px}
+  .gantt .lbl{padding-right:8px;color:var(--ink-2);white-space:nowrap;font-size:11.5px}
+  .gantt .bar{height:15px;border-radius:4px;background:var(--brand);opacity:.85;margin:2px 0}
+  .gantt .bar.ok{background:var(--ok)} .gantt .bar.warn{background:var(--warn)}
+  .gantt .bar.low{background:#9aa8bb}
+  .ms{display:grid;grid-template-columns:190px repeat(22,1fr);font-size:10px;color:var(--bad);font-weight:700;margin:2px 0 20px}
+  .ms div{text-align:center;white-space:nowrap}
+  .wbs{font-size:12.5px}
+  .wbs th,.wbs td{padding:6px 8px}
+  .wbs td:first-child{font-family:var(--mono);white-space:nowrap;font-weight:600;color:var(--brand)}
+  .wbs td:nth-child(3){font-family:var(--mono);font-size:11.5px}
+  .wbs td:nth-child(5),.wbs td:nth-child(6){text-align:center;white-space:nowrap}
+  .dense{font-size:12.5px}
+  .dense th,.dense td{padding:7px 9px}
+  .fig{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:16px 0;overflow:auto}
+  .cap{font-size:12px;color:var(--ink-3);text-align:center;margin:6px 0 0}
+  @media(max-width:720px){.gate{grid-template-columns:1fr}.kv{grid-template-columns:1fr}
+    .gantt .row,.ms{grid-template-columns:104px repeat(22,1fr);font-size:9px}
+    .gantt .lbl{font-size:9px}.gantt .h{font-size:8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <div class="kicker">Piik × HarmonyOS NEXT · 完整移植计划表 v2</div>
+  <h1>6 阶段 / 45 个任务 / 79.1 人日：1080p30 保底交付，4K 单列为 stretch</h1>
+  <p class="sub">机型 HUAWEI MatePad Edge QXS-W00 · HarmonyOS 7.0.0.111 · API 26 · 基线 <code>piik-harmony</code> v1.0.3 / <code>piik-probe</code> v0.9.0 · 2026-11-14</p>
+  <div class="tags">
+    <span class="tag">1080p30 保底</span>
+    <span class="tag">4K 单列 stretch</span>
+    <span class="tag">含服务端与真实互通</span>
+    <span class="tag">关键路径 26.8 人日</span>
+    <span class="tag">现实 15 周</span>
+    <span class="tag">18 条风险 / 18 条待定</span>
+  </div>
+</header>
+
+<h2>1. 执行摘要</h2>
+
+<div class="panel">
+  <p><strong>采集侧已经过了，缺的是「共享源接管 + 传输落地」。</strong>原生采集、RGBA→I420、WebMessagePort 二进制通道、<code>MediaStreamTrackGenerator</code> 写入、双 PC ICE/DTLS 回环，五项在真机上都已拿到回传数据。但回环<strong>接收端仍是全黑</strong>、<strong>真 piik-server 一次都没接入</strong>、<strong>远端音频一次都没验证</strong>——这三件事都没验过，等于「能拍，不能播」。</p>
+  <p><strong>当前最大的不确定不是性能，是页面加载拓扑。</strong><code>capability.json</code> 里的 <code>isSecureContext:true</code> 只对 <code>resource://rawfile</code> 成立。若按 v1 计划「ArkWeb 直接加载 <code>http://&lt;LAN-IP&gt;:8787/</code>」，页面源变成 <code>http://</code>，<code>navigator.mediaDevices</code> 整个对象消失，piik 的 <code>captureDisplay()</code> 第一行就抛 <code>getDisplayMedia unavailable</code>。这条在 v1 的三份文档里<strong>全部漏了</strong>，却是整条路能不能走通的前置条件。</p>
+  <p><strong>4K 降级为 stretch。</strong>v1 把「<code>frameWidth=3120 &amp;&amp; fps≥25</code>」定为 V1 硬门槛，实测只到 6 fps。而 6 fps 已被证实是「画面静止 + <code>AcquireVideoBuffer</code> 阻塞」的结果，<strong>不是性能上限</strong>——也就是说这个判据既没被满足，也没被证伪。V2 改为 1920×1280@30 保底，4K 单列一个只回答「成立 / 不成立」的里程碑。</p>
+  <p><strong>服务端进入关键路径。</strong>真 piik-server 一接入，缺失的 21 个上游模块（<code>shared/protocol</code>、<code>remote-control/protocol</code>、<code>native/discovery-ports</code> 等）立刻从「以后再说」变成硬依赖——协议字段只能反推、双方对不上就会反复联调。</p>
+  <p><strong>节奏瓶颈是装机。</strong>本机 <code>hdc list targets</code> 恒为 Empty（hdckey 是加密私钥），每轮「改码 → 构建 → 用户手动装 → 回传截图取证」约 0.5–1 人日。全计划约 22 轮装机、6.8 人日纯人工介入，且失败要重来。这决定了日历不受关键路径支配，而受总工时支配。</p>
+</div>
+
+<div class="gate">
+  <div class="gatecard">
+    <h4>V1 总量</h4>
+    <div class="big">79.1 人日</div>
+    <p style="font-size:13px;color:#3d4655;margin:6px 0 0">AI 可自主完成 72.3 人日 + 必须用户手动 6.8 人日（装机 / 真机观察 / 部署服务端）。X1 4K stretch 另计 6.0 人日。</p>
+  </div>
+  <div class="gatecard">
+    <h4>关键路径</h4>
+    <div class="big">26.8 人日</div>
+    <p style="font-size:13px;color:#3d4655;margin:6px 0 0">占 V1 的 34%。单执行者、并行度有限，实际日历由总工时决定：乐观 10 周 / 现实 15 周 / 悲观 21 周。</p>
+  </div>
+</div>
+
+<h3>1.1 相对 v1 计划的三处改写</h3>
+<table class="dense">
+  <thead><tr><th style="width:130px">项</th><th style="width:300px">v1 的说法</th><th>v2 的修正与理由</th></tr></thead>
+  <tbody>
+    <tr>
+      <td><strong>画质门槛</strong></td>
+      <td>V1.1 必须 4K：<code>frameWidth=3120 &amp;&amp; frameHeight=2080 &amp;&amp; fps≥25 &amp;&amp; 硬编标识</code></td>
+      <td>降为 <strong>M6 stretch</strong>，V1 交付 1920×1280@30。<br>理由：静止画面下采集端天然低帧（<code>frames=400 / 60s</code>），该判据 <strong>无法区分「性能不足」与「没有新画面」</strong>，用它会得到假阴性。V2 先建立可信测法（运动源 + 补帧双测），再判 4K。</td>
+    </tr>
+    <tr>
+      <td><strong>shim 边界</strong></td>
+      <td>「piik 前端零改动，只覆盖 <code>getDisplayMedia</code> 一个函数」</td>
+      <td>在 <code>resource://rawfile</code> 拓扑下需覆盖 <strong>4 处</strong>：<code>navigator.mediaDevices</code> 合成、<code>getDisplayMedia</code>、<code>signalUrl</code> 推导、相对 <code>fetch/XHR</code> 基址。<br>因此把<strong>拓扑 B（同源 HTTPS 反代）提为首选</strong>，拓扑 A 降为备选。</td>
+    </tr>
+    <tr>
+      <td><strong>服务端</strong></td>
+      <td>「先做客户端，piik-server 后置，V1 走离线自检闭环」</td>
+      <td><strong>服务端进入关键路径</strong>（S0-T04 / S3 全阶段）。理由：离线自检只能证明「编码在跑」，证明不了「观众能看」。而真实互通一开，协议字段缺失就是硬阻塞。</td>
+    </tr>
+    <tr>
+      <td><strong>新增风险</strong></td>
+      <td>v1 风险表 R1–R8 未覆盖</td>
+      <td>新增 <strong>R05</strong>：若 shim 伪造 <code>displaySurface</code>，会进入 piik 的 clone→Processor→Generator 隔离分支，<code>applyConstraints</code> 对 generator 轨大概率 reject，<code>finally</code> 里 <code>input.stop() + track.stop()</code> 会让轨道秒 ended → 全黑。见 §3.3。</td>
+    </tr>
+  </tbody>
+</table>
+
+<h2>2. 事实基线</h2>
+
+<div class="callout">
+  <p><strong>本章只放已被证据支撑的事实。</strong>每条都指向源码行号或真机回传数据；推断与待验项单列在 §2.3。上游证据目录：<code>/storage/Users/currentUser/WorkBuddy/piik/upstream/src/client/</code>；鸿蒙侧：<code>piik-harmony/entry/src/main/cpp/</code>、<code>resources/rawfile/session.html</code>。</p>
+</div>
+
+<h3>2.1 上游 Piik（18 个 TS 文件 / 4,678 行，仅为 Web 前端子集）</h3>
+<table class="dense">
+  <thead><tr><th style="width:180px">维度</th><th>事实</th><th style="width:250px">证据</th></tr></thead>
+  <tbody>
+    <tr><td>形态</td><td>Go <code>cmd/piik-server</code> 起本地服务，<code>//go:embed internal/server/webassets/dist</code> 托管 React 前端；用户用系统浏览器打开当 UI。<strong>不是 Android / Electron</strong></td><td><code>pkg.json:11-24</code>；memory 上游取证段</td></tr>
+    <tr><td>端口</td><td>WS 信令 <code>8787</code> <code>/signal</code>；SFU <code>7882</code>；TURN <code>3478</code></td><td>adaptation §2 / port-plan-v1 §4</td></tr>
+    <tr><td>共享源唯一入口</td><td><code>captureDisplay(profile)</code> → <code>getDisplayMedia(displayMediaOptions(...))</code>；首行即 <code>if (!navigator.mediaDevices?.getDisplayMedia) throw</code></td><td><code>media/quality.ts:251-253</code></td></tr>
+    <tr><td>信令 URL 推导</td><td><code>new URL("/signal", window.location.href)</code>，再按页面协议赋 <code>ws:</code> / <code>wss:</code></td><td><code>lib/signaling.ts:77-81</code></td></tr>
+    <tr><td>引擎上限</td><td><code>maxVideoPixels = 36864×16×16 = 9,437,184</code>；<code>maxVideoMacroblocksPerSecond = 2,073,600</code>（H.264 Level 5.2 口径）；3120×2080 = 6,489,600 px / 25,350 MB 在上限内</td><td><code>media/quality.ts:40-46</code></td></tr>
+    <tr><td>「最高 1080p」的来源</td><td>只是 <code>QUALITY_PROFILES</code> 三档 UI 预设，<strong>不是引擎上限</strong>；非预设值走 <code>qualityResolutionLabel()</code> 回退显示 <code>W×H</code></td><td><code>media/quality.ts:85-116</code></td></tr>
+    <tr><td>编码格式</td><td>仅 H.264（要求 <code>packetization-mode=1</code>）与 VP8；音频 Opus；无 RTCDataChannel 使用</td><td><code>webrtc/video-codec.ts:45-55</code>；全仓 grep 0 命中</td></tr>
+    <tr><td>轨道克隆分支</td><td><code>cloneSenderVideoTrack()</code>：<code>displaySurface</code> 为空时<strong>直接返回 <code>source.clone()</code></strong>，否则走 Processor→Generator 隔离并 <code>applyConstraints</code></td><td><code>media/sender-video-track.ts:30, 53, 74-81, 92-93</code></td></tr>
+    <tr><td>上游<strong>没有</strong>的能力</td><td>剪贴板同步、文件传输、mDNS 发现、TLS 自签、系统通知、后台保活、画中画</td><td>全仓 grep 0 命中</td></tr>
+    <tr><td>快照完整性</td><td><strong>21 个被 import 的内部模块不在快照内</strong>（<code>shared/protocol</code> 6 次、<code>lib/debug</code> 6 次…），<strong>2 个文件被截断</strong>（<code>quality.ts:256</code>、<code>video-codec-preflight.ts:289</code>）</td><td>import 清单比对</td></tr>
+  </tbody>
+</table>
+
+<h3>2.2 鸿蒙侧：已实测跑通（有真机回传）</h3>
+<div class="callout ok">
+  <p>以下 10 项均有装机后的回传数据，可视为已证事实，<strong>不需要在计划里重新验证</strong>。</p>
+</div>
+<table class="dense">
+  <thead><tr><th style="width:250px">能力</th><th>回传证据</th></tr></thead>
+  <tbody>
+    <tr><td>C API 原始流屏幕采集</td><td><code>3120x2080 stride=12544 i420=9734400 mm=0 st=0 err=0</code>（RGBA_8888，26.09 MB/帧）</td></tr>
+    <tr><td>RGBA→I420（BT.601 有限范围）</td><td><code>delta=[0,-1,0]</code>；<code>convAvg</code> 从 8727us 优化到 1788us（memcpy 到紧凑缓冲后 4.9×）</td></tr>
+    <tr><td>WebMessagePort 二进制通道</td><td><code>port=yes</code>、<code>pushed=258 failed=0</code>（<code>createWebMessagePorts(false)</code> + <code>postMessageEvent</code>）</td></tr>
+    <tr><td><code>MediaStreamTrackGenerator</code> 写入</td><td><code>generator=yes</code>、<code>pushed=258 failed=0</code>、<code>lastSeq=396</code></td></tr>
+    <tr><td>WebRTC 编码在跑</td><td><code>3120×2080 / 6.0fps / 1.4Mbps / 受限原因 none</code></td></tr>
+    <tr><td>ArkWeb 双 PC 全栈</td><td><code>peer.result=connected / dtls+ice ok</code>；<code>addTransceiver('video')</code> → <code>setLocalDescription ok</code></td></tr>
+    <tr><td>PCM 采集 + 双路混音</td><td><code>pcm=48000/2ch written≈2879200 lastSize=3040</code>（<code>AcquireAudioBuffer</code> 拿 s16le）</td></tr>
+    <tr><td>系统硬编出 4K MP4</td><td><code>avc1 / 3120×2080 / High(100) / L5.2 / 279 帧 / 27.42 fps / 4,155,010 B</code> + AAC-LC 48k 2ch</td></tr>
+    <tr><td>ArkWeb WebCodecs 编 4K</td><td><code>10 帧 11,589,778 B / 227ms ≈ 44fps / avcC=644c33 (High L5.1)</code></td></tr>
+    <tr><td>原生降采样 → PixelMap 直显</td><td><code>780x520 frames=245 convAvg=1788us fps=11.2</code>（不经 ArkWeb）</td></tr>
+  </tbody>
+</table>
+
+<h3>2.3 鸿蒙侧：未成立 / 未验证（计划必须承接）</h3>
+<table class="dense">
+  <thead><tr><th style="width:34px">#</th><th style="width:210px">项</th><th>现状</th><th style="width:120px">承接任务</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td>回环接收端出画</td><td>v1.0.2 实测<strong>全黑</strong>、<code>#empty</code> 提示不消失。v1.0.3 把 <code>ontrack</code> 前置 + <code>getReceivers()</code> 兜底 + <code>video.play()</code>，<strong>从未装机验证</strong></td><td>S2-T07</td></tr>
+    <tr><td>2</td><td>4K 发送门槛</td><td>只测到 6 fps，且归因为「静止画面 + 阻塞采集」。<strong>既未证实也未证伪</strong></td><td>X1-T01/02</td></tr>
+    <tr><td>3</td><td>真 piik-server 互通</td><td>零实现。<code>iceServers: []</code>，同页双 PC 手工换 SDP</td><td>S3-T02/03</td></tr>
+    <tr><td>4</td><td>前端接入 / 注入</td><td>零实现。全仓无 <code>javaScriptOnDocumentStart</code>、无 <code>webassets</code>、无 8787/7882、无 <code>piik-client-v10</code></td><td>S1-T04/06</td></tr>
+    <tr><td>5</td><td><code>getDisplayMedia</code> 覆写</td><td>零实现。<code>typeof</code> 是 <code>function</code> 但从未出流，语义未验证</td><td>S2-T04</td></tr>
+    <tr><td>6</td><td>音频远端可达</td><td>只有「本地有 PCM」，未验远端 <code>pkts&gt;0</code>；<code>ovf=852480</code> 曾漏 17.7 秒</td><td>S4-T02/03</td></tr>
+    <tr><td>7</td><td>后台 / 长稳 / 能耗</td><td>仅 12s 单次录制；<code>backgroundModes:["audioRecording"]</code> 只算「初步通过」</td><td>S4-T04/05</td></tr>
+    <tr><td>8</td><td>跨语言帧拷贝成本</td><td>只测到 <code>pullAvg</code> 单点，无 p95、无背压量化</td><td>S2-T03</td></tr>
+    <tr><td>9</td><td>1080p 采集侧降采样</td><td>当前 C++ 只出整屏 3120×2080，缩放分支<strong>不存在</strong></td><td>S2-T01</td></tr>
+    <tr><td>10</td><td><code>setCodecPreferences</code> 强制 H264</td><td>未做。SDP 中 VP9/AV1 排在 H264 之前</td><td>S2-T06</td></tr>
+  </tbody>
+</table>
+
+<h3>2.4 环境硬限制（决定排期，不是代码问题）</h3>
+<table class="dense">
+  <thead><tr><th style="width:200px">限制</th><th>后果</th><th style="width:260px">应对</th></tr></thead>
+  <tbody>
+    <tr><td><code>hdc list targets</code> 恒 Empty</td><td>拿不到 hilog / tombstone；<strong>每轮装机必须用户手动完成</strong></td><td>包内自带 trace 落盘 + <code>hiAppEvent</code> 故障订阅 + 一屏自检页；一轮装机尽量验多项（S5-T03 / §13）</td></tr>
+    <tr><td><code>/tmp</code>、<code>/storage</code> 禁 exec</td><td>Go / depot_tools / <code>vite build</code>（esbuild ELF）全部无法本机运行</td><td>服务端与前端产物在外部机器准备（S0-T02/T04）；本机只跑 hvigor 的 clang/cmake/ninja</td></tr>
+    <tr><td>构建参数</td><td>缺 <code>DEVECO_SDK_HOME</code> 报 <code>00303217</code>；<code>SignHap</code> 报 <code>00308018</code></td><td>固定命令见 §13.1</td></tr>
+    <tr><td><code>typeCheck:false</code></td><td>hvigor 不跑 TS 类型检查，ArkTS 类型错误只在构建期暴露</td><td>关键逻辑前移到纯 ArkTS/JS 单测（L0 六项）</td></tr>
+  </tbody>
+</table>
+
+<h2>3. 关键判断核验（本章是 v1 → v2 的技术分界）</h2>
+
+<h3>3.1 secure context 的真实断点是 <code>navigator.mediaDevices</code>，不是 <code>RTCPeerConnection</code></h3>
+<div class="panel">
+  <p><span class="pill p-no">v1 三份文档全部漏掉</span></p>
+  <p><strong>结论：</strong>secure context 门禁的对象是 <code>navigator.mediaDevices</code> 整个对象（非安全上下文下直接不存在），而不是 <code>RTCPeerConnection</code>（Chromium 在 <code>http://</code> 页面上仍能构造 PC）。因此走 <code>http://&lt;LAN-IP&gt;:8787/</code> 时，断点<strong>不是</strong>「连不上」，而是「共享源入口第一行就抛异常」。</p>
+  <p><strong>证据：</strong><code>media/quality.ts:251-253</code>——<code>captureDisplay()</code> 的第一句就是 <code>if (!navigator.mediaDevices?.getDisplayMedia) throw new Error("getDisplayMedia unavailable")</code>。这和 <code>capability.json</code> 的 <code>isSecureContext:true / origin:resource://rawfile / protocol:resource:</code> 组合起来看，说明「探针通过」只对 <code>resource://</code> 页面成立。</p>
+  <p><strong>对计划的影响：</strong>S1-T02 必须做成<strong>三拓扑矩阵</strong>（http / rawfile / https），每份 JSON 都记录 <code>isSecureContext / origin / typeof navigator.mediaDevices / typeof getDisplayMedia / typeof RTCPeerConnection</code> 五个字段。少录一个字段，就会重演 v1 的误判。</p>
+</div>
+
+<h3>3.2 shim 的边界是 4 个钩子，不是 1 个函数</h3>
+<table class="dense">
+  <thead><tr><th style="width:34px">#</th><th style="width:210px">断点</th><th>机制</th><th style="width:190px">证据</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>navigator.mediaDevices</code> 缺失</td><td><code>captureDisplay()</code> 首行判空 → 直接抛 <code>getDisplayMedia unavailable</code></td><td><code>quality.ts:251-253</code></td></tr>
+    <tr><td>2</td><td><code>signalUrl()</code> 推导失败</td><td><code>new URL("/signal", location.href)</code> 在 <code>resource:</code> 下得 <code>resource://rawfile/signal</code>；随后 <code>url.protocol = "ws:"</code> 对非 special scheme 赋值不生效，协议留在 <code>resource:</code></td><td><code>signaling.ts:77-81</code></td></tr>
+    <tr><td>3</td><td>相对 <code>fetch('/api/…')</code></td><td>同样解析到 <code>resource://rawfile/api/…</code>，<code>onInterceptRequest</code> 之外无服务端</td><td>同源相对路径</td></tr>
+    <tr><td>4</td><td>真 secure 页里的 <code>ws://</code></td><td>Chromium 会把 secure 页面里的 <code>ws://</code> 判 mixed content 阻断；ArkWeb 行为<strong>未知</strong></td><td><span class="pill p-mid">待实测</span></td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <p><strong>因此首选拓扑 B（同源 HTTPS 反代），不是拓扑 A（rawfile 托管）。</strong>B 拓扑下 <code>mediaDevices</code> 原生存在、<code>signalUrl()</code> 推导正确、<code>fetch</code> 同源直达、<code>wss</code> 无 mixed content——四个断点一次消失，代价只是一张自签证书 + <code>onSslErrorEventReceive</code> 放行。A 拓扑需要 4 个钩子，且 WebSocket 不走 <code>onInterceptRequest</code>，代理不到——这是 A 的结构性硬伤。</p>
+</div>
+
+<h3>3.3 新发现：伪造 <code>displaySurface</code> 会让轨道秒 ended（R05）</h3>
+<div class="callout bad">
+  <p><strong>这是 v1 全系列文档都没抓到的一条，而且实现时极易踩。</strong></p>
+  <p><code>media/sender-video-track.ts:30</code>：<br>
+  <code>if (!Processor || !Generator || (!normalizeOrientation &amp;&amp; !source.getSettings().displaySurface) || input.readyState !== "live") return input;</code></p>
+  <p><strong>如果 shim 的 <code>getSettings()</code> 返回了 <code>displaySurface</code></strong>，piik 会以为这是原生屏幕采集轨，进入 clone→Processor→Generator 隔离分支。接着 <code>:53</code> 调 <code>applySenderCaptureConstraints(track, …)</code>，经 <code>:92</code> 查到 <code>inputs</code> 里登记的 <code>input</code>，再经 <code>:93</code> 落到 <code>input.applyConstraints(constraints)</code>——而 <code>input</code> 是我们 generator 轨的 clone，<strong>大概率 reject</strong>。reject → <code>:72</code> catch（只记日志）→ <code>:74 finally</code> → <code>:77 frames.cancel()</code>、<code>:78 input.stop()</code>、<code>:79 track.stop()</code> → <strong>轨道立刻 ended，观众端全黑</strong>。</p>
+  <p><strong>正确策略：shim 的 <code>getSettings()</code> 不要返回 <code>displaySurface</code></strong>，让 <code>:30</code> 走 early-return，直接拿到 <code>source.clone()</code>，绕开整个隔离分支。同时 S1-T07 仍必须实测两件事：① generator 轨 <code>clone()</code> 后是否仍能收到帧；② piik 的三档预设会给 <code>width:{max:1920}, height:{max:1080}</code> 的约束，而我们目标是 1920×1280，<code>applyConstraints</code> 是 resolve 还是 reject。</p>
+</div>
+
+<h3>3.4 fps 判据必须重建</h3>
+<div class="panel">
+  <p><strong>结论：</strong>在静止画面下，<code>AcquireVideoBuffer</code> 是阻塞式——画面不变就不返回新帧，采集端 fps 天然低。因此任何「fps≥N」的判据都必须标注<strong>测量条件</strong>，否则得到的是假阴性。</p>
+  <p><strong>证据：</strong>v1.0.2 回传 <code>frames=400 fails=38</code> 而耗时约 60 秒 → 采集端 6.7 帧/秒；同时 <code>convAvg=8727us × 400 帧 = 3.5 秒</code>，只占全程 6%；<code>qualityLimitationReason=none</code> 说明也不是带宽或编码受限。</p>
+  <p><strong>对计划的影响：</strong>V2 的 L1 判据全部改为「<strong>运动源下</strong> fps≥25」，并同时登记五元组 <code>fps / convAvg / pullAvg / pushed / frames</code> 与 <code>dropped</code>，才能把瓶颈定位到「采集 / I420 转换 / 跨语言拷贝 / 编码」四段中的一段。S0-T05 因此必须准备一段 ≥10 分钟、带毫秒时间码的 1080p30 视频，它同时是延迟测量（glass-to-glass）的基准。</p>
+</div>
+
+<h3>3.5 1080p 保底要求采集侧降采样（不只是缩一下）</h3>
+<table class="dense">
+  <thead><tr><th style="width:190px">方案</th><th style="width:150px">帧字节</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>整屏 RGBA（现状）</td><td>26,091,520 B</td><td>stride 12544，含每行 64B padding；跨语言一次 26 MB</td></tr>
+    <tr><td>整屏 I420（现状）</td><td>9,734,400 B</td><td>已实现的 BT.601 转换输出</td></tr>
+    <tr><td><strong>1920×1280 I420（V1 目标）</strong></td><td><strong>3,686,400 B</strong></td><td>保持 3:2 不裁切，观众端 letterbox；比整屏 RGBA 降 7 倍</td></tr>
+    <tr><td>1560×1040 I420（降级）</td><td>2,433,600 B</td><td>恰好 0.5×，2×2 整数盒式滤波，零除法；缩放 CPU 超标时退这一档</td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <p><strong>三个配套要求，缺一个 1080p 也不成立：</strong>① <strong>末帧补发</strong>——静止画面靠补帧维持 30 fps 名义帧率，且补帧只能复用已有 I420 缓冲，绝不能重读 26 MB 的 RGBA；② <strong>码率下限</strong>——上游 <code>QUALITY_PROFILES.high</code> 是 1920×1080@60 / 8 Mbps，对 1920×1280@30 的文字画面偏低，需 patch <code>maxBitrate</code> 到 ≥12 Mbps 并强制 <code>maintain-resolution</code>；③ <strong>文字清晰度</strong>——6.49 MP 缩到 2.46 MP，1px 细笔画会发虚，验收要加 PSNR≥38 dB 与主观可读性检查。</p>
+</div>
+
+<h2>4. 范围与不做</h2>
+
+<h3>4.1 范围内（本轮计划覆盖）</h3>
+<ul>
+  <li>原生采集侧：1920×1280 降采样、末帧补发、跨语言通道、音频双路混音与溢出修复。</li>
+  <li>ArkWeb 侧：页面加载拓扑选定、<code>getDisplayMedia</code> + <code>mediaDevices</code> shim、网络基址改写、发送参数兜底。</li>
+  <li>服务端：<strong>局域网部署官方 piik-server</strong>、8787 信令联调、7882 SFU 订阅、第二台设备浏览器真实收流与质量取证。</li>
+  <li>工程化：正式签名、版本单一真源、rawfile 重建校验、隐私二次确认、诊断面板、回归与交付文档。</li>
+  <li>Stretch：4K 3120×2080 是否成立（单列，不阻塞 V1）。</li>
+</ul>
+
+<h3>4.2 架构决策（D1–D3 继承，D2 修订）</h3>
+<table class="dense">
+  <thead><tr><th style="width:70px">编号</th><th style="width:230px">决策</th><th>说明与修订</th></tr></thead>
+  <tbody>
+    <tr><td><strong>D1</strong></td><td>路线 = T2</td><td>ArkWeb 内 <code>RTCPeerConnection</code> + 原生采集 + <code>MediaStreamTrackGenerator</code> 注入。<strong>不移植 libwebrtc、不自研 RTP</strong>。依据：<code>dtls+ice ok</code> 与 WebCodecs 4K 实测。</td></tr>
+    <tr><td><strong>D2</strong></td><td>集成 = 注入壳</td><td>piik 前端零改动。<strong>修订：</strong>「只覆盖 1 个函数」在拓扑 A 下不成立，需 4 个钩子（§3.2）；因此<strong>首选拓扑 B（同源 HTTPS 反代）</strong>，此时 shim 收缩到 1 个函数。不做 <code>piik-client-v10</code> 原生桥。</td></tr>
+    <tr><td><strong>D3</strong></td><td>音频 = 原生 PCM 混音</td><td><code>AcquireAudioBuffer</code> 拿 s16le → 原生饱和相加混音 → JS <code>AudioData</code> → <code>MediaStreamTrackGenerator({kind:'audio'})</code>。<strong>不移植 libopus</strong>；麦克风优先交 piik 自己的 <code>getUserMedia</code>（拿 Chromium 的 AEC）。</td></tr>
+  </tbody>
+</table>
+
+<h3>4.3 明确不做（本计划不解决，理由随附）</h3>
+<table class="dense">
+  <thead><tr><th style="width:180px">项</th><th>理由</th></tr></thead>
+  <tbody>
+    <tr><td>远程控制 / 被控</td><td>鸿蒙三方应用<strong>无法向他人窗口注入输入事件</strong>；<code>@ohos.multimodalInput.inputMonitor</code> 只能监听不能注入。上游的 pid+creationTime 窗口标识、hresult、进程级音频排除、全局停止热键全部是 Windows 专有。</td></tr>
+    <tr><td>剪贴板同步 / 文件传输</td><td><strong>上游快照中本身不存在</strong>（无 RTCDataChannel 使用、无相关模块）。不是「没做完」，是「本来就没有」。</td></tr>
+    <tr><td>画中画</td><td><code>documentPictureInPicture</code> 实测 <code>undefined</code>；要用系统窗口能力（<code>window.createSubWindow</code>）自建，属 V2 之后。</td></tr>
+    <tr><td>窗口/单应用采集</td><td>当前固定 <code>OH_CAPTURE_HOME_SCREEN</code>（<code>missionIDs=null</code>）。三方应用通常拿不到他人窗口枚举，<code>OH_CAPTURE_SPECIFIED_WINDOW</code> 可用性<strong>需查官方文档 + 实测</strong>，不在 V1。</td></tr>
+    <tr><td>跨网 / 公网穿透</td><td>TURN 仅在「具备公网环境」时验证（S3-T04 标可选）；V1 以同局域网为准。</td></tr>
+  </tbody>
+</table>
+
+<h2>5. 阶段划分（6 阶段 + 1 条 stretch 支线）</h2>
+
+<div class="sg">
+  <h3>S0 基线冻结 <span class="pill p-blue">5.3 人日</span> <span class="pill p-no">关键路径</span></h3>
+  <p class="meta">AI 4.5 + 用户 0.8　·　阻塞 S1、S3 全部</p>
+  <p><strong>目标：</strong>事实、外部输入、量测方法三件事一次到位。上游全仓补齐（21 个缺失模块）、协议字段抽取、服务端主机与观众设备就位、≥10 分钟带时间码压测素材、包名与签名决策。</p>
+  <p><strong>工作包：</strong>S0-T01 事实归档 / T02 全仓与模块 diff / T03 协议端口鉴权抽取 / T04 服务端与观众端就位 / T05 压测素材与量测协议 / T06 包名签名决策</p>
+  <div class="exit"><b>出口判据：</b><code>facts.json</code> ≥40 条且每条带 <code>evidence.path</code>；21 个缺失模块 import 清单 <code>diff=0</code>；<code>curl http://&lt;IP&gt;:8787/</code> = 200 且 8787 / 7882 在监听；包名 ADR 落表且 <code>bm dump</code> 只有 1 条记录。</div>
+</div>
+
+<div class="sg bad">
+  <h3>S1 架构探针 <span class="pill p-blue">15.8 人日</span> <span class="pill p-no">关键路径 · 最大不确定区</span></h3>
+  <p class="meta">AI 14.3 + 用户 1.5　·　阻塞 S2、S3 全部</p>
+  <p><strong>目标：</strong>用一个 HAP 把「加载拓扑 + 注入机制 + generator 全链路」一次性证伪或证实。三个拓扑各出一份能力 JSON；WS 连通与 mixed content 逐拓扑记录；拓扑 A/B 各跑一次真实加载；<code>javaScriptOnDocumentStart</code> 时序与 CSP 验证；generator 轨 clone 后是否 live。</p>
+  <p><strong>工作包：</strong>T01 单 HAP 双页面 / T02 三拓扑矩阵 / T03 WS 与 mixed content / T04 拓扑 A / T05 拓扑 B / T06 注入与 CSP / T07 generator-clone-约束 / T08 ADR-001 冻结</p>
+  <div class="exit"><b>出口判据：</b>ADR-001 冻结唯一拓扑；三份 <code>cap-*.json</code> 落盘且五字段齐全；piik 首页真机 <code>onPageEnd</code> 完成且业务资源 404 = 0；WS <code>readyState=1</code>（101）；generator 轨 <code>clone()</code> 后 <code>readyState==="live"</code> 持续 60 s。</div>
+</div>
+
+<div class="sg">
+  <h3>S2 采集与注入（1080p 保底） <span class="pill p-blue">16.0 人日</span> <span class="pill p-warn">部分关键路径</span></h3>
+  <p class="meta">AI 15.5 + 用户 0.5　·　阻塞 S3、S4</p>
+  <p><strong>目标：</strong>原生 1920×1280@30 + shim 接管共享源 + 发送参数兜底 + 黑屏复验。降采样在 C++ 里做（顺带 I420），末帧补发维持名义帧率，跨语言通道带背压。</p>
+  <p><strong>工作包：</strong>T01 降采样 / T02 帧时钟补帧 / T03 跨语言通道 / T04 shim+mediaDevices / T05 基址改写层 / T06 发送参数 patch / T07 黑屏复验 / T08 分辨率与多窗口</p>
+  <div class="exit"><b>出口判据：</b>本机回环 <code>outbound-rtp</code> <code>frameWidth=1920 &amp;&amp; frameHeight=1280 &amp;&amp; framesPerSecond≥25</code>（<strong>运动源下</strong>）；<code>convAvg≤8000us</code>；丢帧 ≤1%；回环 60 s 平均亮度 &gt;16 且 <code>framesDecoded</code> 单调增。</div>
+</div>
+
+<div class="sg bad">
+  <h3>S3 服务端与真实互通 <span class="pill p-blue">15.0 人日</span> <span class="pill p-no">关键路径</span></h3>
+  <p class="meta">AI 14.0 + 用户 1.0　·　关键链 S0-T04 → T01 → T02 → T05</p>
+  <p><strong>目标：</strong>官方 piik-server 局域网跑通，第二台设备浏览器真实收流并取证。信令握手、房间鉴权、SFU 7882 订阅、会话生命周期与重连、画质预设热切换。</p>
+  <p><strong>工作包：</strong>T01 常驻服务 / T02 信令联调 / T03 SFU 订阅 / T04 TURN（可选）/ T05 观众取证 / T06 生命周期重连 / T07 预设热切换</p>
+  <div class="exit"><b>出口判据：</b>观众 <code>inbound-rtp.framesPerSecond≥25</code> 连续 10 min；<code>freezeCount=0</code>；<code>jitter≤30ms</code>；<code>framesDecoded/framesReceived≥0.98</code>；glass-to-glass ≤300 ms（时间码法 10 次中位）。</div>
+</div>
+
+<div class="sg">
+  <h3>S4 音频与长稳 <span class="pill p-blue">13.5 人日</span> <span class="pill p-ok">可与 S3 并行</span></h3>
+  <p class="meta">AI 12.5 + 用户 1.0　·　阻塞 S5</p>
+  <p><strong>目标：</strong>声音可用（系统声 + 麦克风）、后台 5 分钟不停、30 分钟不雪崩、三类故障能自恢复。</p>
+  <p><strong>工作包：</strong>T01 麦克风与混音归属 / T02 系统内录与 ovf / T03 音频轨注入与回声 / T04 后台保活 / T05 30min 长稳 / T06 故障注入自恢复</p>
+  <div class="exit"><b>出口判据：</b>30 min 连续播放+说话，<code>ovf</code> 累计 ≤200 ms（现状 852,480 样本 ≈17.7 s）；切后台 5 min <code>pushed_fps≥28</code> 且 WS 未断；内存增长 ≤10%；三类故障各自 ≤15 s 恢复。</div>
+</div>
+
+<div class="sg">
+  <h3>S5 工程化交付 <span class="pill p-blue">13.5 人日</span> <span class="pill p-no">关键路径</span></h3>
+  <p class="meta">AI 11.5 + 用户 2.0　·　V1 终点</p>
+  <p><strong>目标：</strong>能给人装的正式产物：正式签名与包名、版本单一真源、rawfile 强制重建校验、隐私二次确认、诊断面板、12 项回归与用户手册。</p>
+  <p><strong>工作包：</strong>T01 签名包名 / T02 版本真源 / T03 rawfile 校验 / T04 隐私与权限 / T05 包体启动 / T06 诊断面板 / T07 回归与文档</p>
+  <div class="exit"><b>出口判据：</b>Release HAP 签名校验通过且干净设备安装成功；4 处版本常量一致（解包 grep 4/4）；12 项 E2E 全绿并归档；按文档从零安装 1/1 成功。</div>
+</div>
+
+<div class="sg warn">
+  <h3>X1 4K stretch <span class="pill p-blue">6.0 人日</span> <span class="pill p-low">单列 · 不阻塞 V1</span></h3>
+  <p class="meta">AI 6.0 + 用户 0　·　M5 之后独立启动</p>
+  <p><strong>目标：</strong>只回答一个问题——3120×2080@25 是否成立。先建可信测法（运动源 vs 补帧双测），再跑全链路门槛，最后出「成立 / 不成立」结论报告并关闭。</p>
+  <p><strong>工作包：</strong>T01 测法 / T02 全链路门槛 / T03 降档策略与结论</p>
+  <div class="exit"><b>出口判据：</b>运动源下 <code>frameWidth=3120 &amp;&amp; frameHeight=2080 &amp;&amp; fps≥25 &amp;&amp; encoderImplementation 含硬件标识</code> 四条同时成立；否则输出含证据表的「不成立」报告并关闭 M6。<strong>不达标不影响 M5 交付。</strong></div>
+</div>
+
+<h2>6. WBS 任务表（45 项）</h2>
+
+<div class="callout">
+  <p><strong>字段说明：</strong>工时单位人日，格式为总数；优先级 P0 = 阻塞里程碑、P1 = 影响体验、P2 = 优化项；「前置」是任务 ID，可据此画 DAG（§7）；<strong>验收判据一律是可测量的数字或明确产物</strong>，不接受「功能正常」。</p>
+</div>
+
+<h3>6.1 S0 基线冻结（6 项 / 5.3 人日）</h3>
+<table class="wbs">
+  <thead><tr><th style="width:62px">ID</th><th style="width:132px">任务</th><th style="width:120px">交付物</th><th style="width:62px">前置</th><th style="width:38px">P</th><th style="width:44px">人日</th><th>验收判据</th><th style="width:44px">风险</th></tr></thead>
+  <tbody>
+    <tr><td>S0-T01</td><td>事实基线与证据归档</td><td>facts.json + md</td><td>—</td><td>P0</td><td>0.5</td><td>≥40 条事实，每条带 <code>evidence.path</code> 与时间戳；脚本可校验 <code>screenW=3120</code> / <code>mp4Bytes=4155010</code> / <code>mp4Summary</code> 含 <code>High 5.2</code></td><td>低</td></tr>
+    <tr><td>S0-T02</td><td>上游完整仓库与缺失模块</td><td>全仓 + modules-diff.md</td><td>—</td><td>P0</td><td>0.5</td><td><code>git rev-parse HEAD</code> 记录；21 个缺失模块路径全部存在（import 清单 <code>diff=0</code>）；<code>npm ci</code> 退出码 0</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S0-T03</td><td>协议 / 端口 / 鉴权字段抽取</td><td>protocol-map.md</td><td>T02</td><td>P0</td><td>2.0</td><td>从 <code>shared/protocol</code> 的 zod schema 导出消息类型清单；与 18 文件快照交叉核对<strong>冲突 0</strong>；端口表含 8787 / 7882 / 3478</td><td>中</td></tr>
+    <tr><td>S0-T04</td><td>服务端主机与观众端就位</td><td>部署记录 + 端口清单</td><td>T02</td><td>P0</td><td>1.5</td><td><code>curl -sS http://&lt;IP&gt;:8787/</code> = 200 且 HTML 含 piik 标题；8787 与 7882/udp 在监听；观众设备 UA 与浏览器版本记录、首页可访问</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S0-T05</td><td>压测素材与量测协议</td><td>10min 时间码视频 + 模板</td><td>—</td><td>P0</td><td>0.5</td><td>素材 ≥10 min 且逐帧毫秒时间码可读；模板含 <code>fps/convAvg/pullAvg/pushed/frames/dropped/encoderImplementation</code> 七项</td><td>低</td></tr>
+    <tr><td>S0-T06</td><td>包名 / 签名 / 覆盖安装决策</td><td>ADR-000</td><td>—</td><td>P0</td><td>0.3</td><td>ADR 写明 bundleName 取值、p7b 允许 UDID 数、是否申请新 profile、与 <code>piik-probe</code> 冲突处置；<code>bm dump</code> 仅 1 条</td><td><span class="pill p-no">高</span></td></tr>
+  </tbody>
+</table>
+
+<h3>6.2 S1 架构探针（8 项 / 15.8 人日）</h3>
+<table class="wbs">
+  <thead><tr><th style="width:62px">ID</th><th style="width:132px">任务</th><th style="width:120px">交付物</th><th style="width:62px">前置</th><th style="width:38px">P</th><th style="width:44px">人日</th><th>验收判据</th><th style="width:44px">风险</th></tr></thead>
+  <tbody>
+    <tr><td>S1-T01</td><td>单 HAP 双页面探针</td><td>合并工程 + 路由</td><td>S0-T06</td><td>P0</td><td>1.0</td><td>1 个 HAP 安装后 <code>bm dump</code> 只有 1 条记录；probe / session 两个入口均可进入；卸载 <code>piik-probe</code> 后无残留</td><td>中</td></tr>
+    <tr><td>S1-T02</td><td>secure context 三拓扑矩阵</td><td>cap-http / cap-rawfile / cap-https</td><td>S1-T01</td><td>P0</td><td>3.0</td><td>每份 JSON 含 <code>isSecureContext / origin / typeof RTCPeerConnection / typeof navigator.mediaDevices / typeof getDisplayMedia</code> 五字段；三份各 1 张真机截图</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S1-T03</td><td>WS 连通与 mixed content</td><td>ws-matrix.md</td><td>T02</td><td>P0</td><td>2.0</td><td>每拓扑记录 <code>new WebSocket("ws://&lt;IP&gt;:8787/signal")</code> 的 <code>readyState</code> 序列与 <code>onerror</code> 原文；至少 1 种 <code>readyState=1</code> 且控制台无 Mixed Content 阻断</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S1-T04</td><td>拓扑 A：rawfile 托管 + 基址改写</td><td>加载层 + net-rewrite.js</td><td>T02, T03</td><td>P0</td><td>3.0</td><td>piik 首页 <code>onPageEnd</code> 完成、业务资源 404 计数 = 0；拦截日志中 <code>resource://rawfile/</code> 业务请求占比 = 0；WS 握手 101</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S1-T05</td><td>拓扑 B：HTTPS 反代 + 自签放行</td><td>nginx 配置 + SSL 回调</td><td>T02, T03</td><td>P1</td><td>2.5</td><td><code>https://&lt;IP&gt;/</code> 下 <code>isSecureContext=true</code>；wss 握手 101；证书错误放行计数 = 1；<code>RTCPeerConnection</code> 可构造</td><td>中</td></tr>
+    <tr><td>S1-T06</td><td>注入机制与 CSP 验证</td><td>注入脚本 + 时序证据</td><td>T01</td><td>P0</td><td>2.0</td><td><code>performance.mark</code> 证明 shim 早于 piik bundle ≥5 ms；<code>window.__piikShim.version</code> 可读；CSP 违规 0 条（<code>onConsole</code> 无 <code>Refused to execute</code>）</td><td>中</td></tr>
+    <tr><td>S1-T07</td><td>generator / clone / 约束全链路</td><td>探针页 + 结果 JSON</td><td>T01</td><td>P0</td><td>2.0</td><td>写入 300 帧后 <code>clone()</code> 轨 <code>readyState==="live"</code> 持续 60 s；<code>applyConstraints</code> 的 resolve/reject 与 <code>error.name</code> 原文落盘；<code>addTrack</code> 后 <code>framesEncoded&gt;0</code></td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S1-T08</td><td>ADR-001 拓扑冻结</td><td>ADR-001.md</td><td>T02–T07</td><td>P0</td><td>0.3</td><td>ADR 含唯一拓扑、WS 路径、shim 钩子清单（≥2 类）、淘汰项与理由；后续任务全部引用该 ADR</td><td>低</td></tr>
+  </tbody>
+</table>
+
+<h3>6.3 S2 采集与注入（8 项 / 16.0 人日）</h3>
+<table class="wbs">
+  <thead><tr><th style="width:62px">ID</th><th style="width:132px">任务</th><th style="width:120px">交付物</th><th style="width:62px">前置</th><th style="width:38px">P</th><th style="width:44px">人日</th><th>验收判据</th><th style="width:44px">风险</th></tr></thead>
+  <tbody>
+    <tr><td>S2-T01</td><td>原生降采样 RGBA→I420 1920×1280</td><td>缩放分支 + trace</td><td>S1-T01</td><td>P0</td><td>3.0</td><td>trace 输出 <code>out=1920x1280</code>；30 帧均值 <code>convAvg≤8000us</code>；与参考实现逐像素 <code>max diff≤2</code>；Y 平面 PSNR ≥38 dB</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S2-T02</td><td>帧时钟与末帧补发</td><td>补帧器</td><td>T01, S0-T05</td><td>P0</td><td>2.0</td><td>静态桌面 60 s <code>pushed_fps≥29.5</code>；运动源下重复帧占比 ≤2%；CPU 增量 ≤15%</td><td>中</td></tr>
+    <tr><td>S2-T03</td><td>跨语言通道与背压</td><td>双缓冲 + 8 字节头</td><td>T01</td><td>P0</td><td>2.0</td><td>单帧跨语言 p95 ≤3 ms；丢帧率 ≤1%；进程内存峰值 ≤120 MB</td><td>中</td></tr>
+    <tr><td>S2-T04</td><td>getDisplayMedia shim + mediaDevices 合成</td><td>shim.js</td><td>S1-T06, S1-T07, S2-T01</td><td>P0</td><td>3.0</td><td>返回流含 1 条 video track；<code>getSettings()</code> <strong>不含 <code>displaySurface</code></strong> 且 <code>width=1920</code>；拒绝路径抛 <code>NotAllowedError</code>；http 拓扑下 <code>navigator.mediaDevices</code> 为 object</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S2-T05</td><td>网络基址改写层</td><td>net-rewrite.js</td><td>S1-T08</td><td>P0</td><td>2.0</td><td><code>new WebSocket("resource://rawfile/signal")</code> 实连 <code>ws://&lt;IP&gt;:8787/signal</code> 且 101；<code>fetch("/api/x")</code> 命中 <code>http://&lt;IP&gt;:8787/api/x</code>；重连 3 次成功</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S2-T06</td><td>发送参数 patch</td><td>sender-patch.js</td><td>S2-T04</td><td>P0</td><td>1.5</td><td><code>targetBitrate≥10.8 Mbps</code>（设定值 -10%）；<code>qualityLimitationReason="none"</code> 采样占比 ≥95%；SDP <code>m=video</code> 首选 H264 <code>packetization-mode=1</code></td><td>中</td></tr>
+    <tr><td>S2-T07</td><td>黑屏修复装机复验</td><td>复验报告 + 截图</td><td>S2-T04</td><td>P0</td><td>1.5</td><td>回环接收端 60 s 平均亮度 &gt;16、<code>framesDecoded</code> 单调增、截图非黑；HAP 内 <code>session.html</code> 含 <code>mRecvAudio</code> 字符串</td><td>中</td></tr>
+    <tr><td>S2-T08</td><td>分辨率变化与多窗口策略</td><td>适配分支</td><td>T01</td><td>P1</td><td>1.0</td><td>分辨率变化后 ≤5 s 恢复推流；宽高为偶数且 16 对齐；窗口化 1600×1000 时等比不拉伸</td><td>低</td></tr>
+  </tbody>
+</table>
+
+<h3>6.4 S3 服务端与真实互通（7 项 / 15.0 人日）</h3>
+<table class="wbs">
+  <thead><tr><th style="width:62px">ID</th><th style="width:132px">任务</th><th style="width:120px">交付物</th><th style="width:62px">前置</th><th style="width:38px">P</th><th style="width:44px">人日</th><th>验收判据</th><th style="width:44px">风险</th></tr></thead>
+  <tbody>
+    <tr><td>S3-T01</td><td>服务端部署为常驻服务</td><td>systemd 单元 + 日志轮转</td><td>S0-T04</td><td>P0</td><td>2.0</td><td>重启主机后 ≤60 s 8787 / 7882 就绪；健康检查 200；日志按日轮转且保留 ≥7 天</td><td>中</td></tr>
+    <tr><td>S3-T02</td><td>真实信令联调</td><td>联调日志 + SDP 抓包</td><td>S3-T01, S2-T05, S0-T03</td><td>P0</td><td>3.0</td><td>服务端日志出现 host + viewer joined；ICE <code>connected</code> ≤5 s；SDP 一轮交换完成；60 s 无 close</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S3-T03</td><td>SFU 7882 订阅打通</td><td>订阅链路 + 观众 metrics</td><td>T02</td><td>P0</td><td>3.0</td><td>观众 <code>bytesReceived≥5 MB/min</code>；<code>jitter≤30 ms</code>；丢包 ≤2%；<code>framesDecoded/framesReceived ≥0.98</code></td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S3-T04</td><td>TURN / STUN 与跨网（可选）</td><td>ICE 配置</td><td>T02</td><td>P1</td><td>1.0</td><td>局域网关 TURN 可连；具备公网时 relay 候选出现（否则记为不适用）</td><td>低</td></tr>
+    <tr><td>S3-T05</td><td>观众端质量取证</td><td>viewer-metrics.md + 录屏</td><td>T03</td><td>P0</td><td>2.0</td><td>观众 fps ≥25；<code>freezeCount=0/10min</code>；glass-to-glass ≤300 ms（时间码法 10 次中位）</td><td>中</td></tr>
+    <tr><td>S3-T06</td><td>会话生命周期与重连</td><td>状态机 + 脚本</td><td>T02</td><td>P1</td><td>2.5</td><td>5 种状态转换全过；拔网 5 s 后 ≤10 s 恢复；close code 与上游 <code>SIGNAL_CLOSE_CODES</code> 常量一致</td><td>中</td></tr>
+    <tr><td>S3-T07</td><td>画质预设映射与热切换</td><td>预设表 + 切换逻辑</td><td>S2-T06, S3-T03</td><td>P1</td><td>1.5</td><td>三档切换后 outbound 尺寸/码率命中表值；切换黑屏 ≤500 ms；观众端 ≤2 s 适配</td><td>低</td></tr>
+  </tbody>
+</table>
+
+<h3>6.5 S4 音频与长稳（6 项 / 13.5 人日）</h3>
+<table class="wbs">
+  <thead><tr><th style="width:62px">ID</th><th style="width:132px">任务</th><th style="width:120px">交付物</th><th style="width:62px">前置</th><th style="width:38px">P</th><th style="width:44px">人日</th><th>验收判据</th><th style="width:44px">风险</th></tr></thead>
+  <tbody>
+    <tr><td>S4-T01</td><td>麦克风链路与混音归属</td><td>链路决策 + 实现</td><td>S2-T01</td><td>P0</td><td>2.0</td><td>说话 <code>rms&gt;200</code>、静音 <code>&lt;20</code>；混音 <code>peak&lt;0.99</code> 无削波；48 kHz / 2ch；观众侧麦克风只出现 1 路</td><td>中</td></tr>
+    <tr><td>S4-T02</td><td>系统内录与 ovf 修复</td><td>环形缓冲改造 + trace</td><td>T01</td><td>P0</td><td>2.5</td><td>30 min 播放音乐 <code>ovf</code> 累计 ≤200 ms（现状 852,480 样本 ≈17.7 s）；<code>backlog≤100 ms</code>；无爆音</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S4-T03</td><td>音频轨注入与回声控制</td><td>音频 generator 轨 + 模式开关</td><td>T01, T02</td><td>P0</td><td>2.0</td><td>远端 <code>audio pkts&gt;0</code> 且 <code>bytesReceived</code> 增长；<code>AudioData</code> 写失败 = 0；双讲无啸叫（1 kHz 峰值 &lt;-20 dBFS）或提供「仅系统声」模式</td><td>中</td></tr>
+    <tr><td>S4-T04</td><td>后台保活</td><td>backgroundTaskManager 接入</td><td>T03</td><td>P0</td><td>2.0</td><td>切后台 5 min <code>pushed_fps≥28</code> 且 WS 未断；回前台 ≤1 s 恢复画面</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S4-T05</td><td>30 min 长稳 / 热 / 内存</td><td>长稳报告</td><td>T04, S3-T05</td><td>P0</td><td>3.0</td><td>内存增长 ≤10%；fps 衰减 ≤10%；无 OOM / 重启；温度 ≤45 ℃（可测则记）</td><td>中</td></tr>
+    <tr><td>S4-T06</td><td>故障注入与自恢复</td><td>恢复逻辑 + 错误码表</td><td>T04</td><td>P1</td><td>2.0</td><td>采集 stop / 编码异常 / WebView 崩溃三类故障各自 ≤15 s 恢复；错误码在 UI 可见</td><td>中</td></tr>
+  </tbody>
+</table>
+
+<h3>6.6 S5 工程化交付（7 项 / 13.5 人日）</h3>
+<table class="wbs">
+  <thead><tr><th style="width:62px">ID</th><th style="width:132px">任务</th><th style="width:120px">交付物</th><th style="width:62px">前置</th><th style="width:38px">P</th><th style="width:44px">人日</th><th>验收判据</th><th style="width:44px">风险</th></tr></thead>
+  <tbody>
+    <tr><td>S5-T01</td><td>正式签名与包名落地</td><td>release HAP + 证书清单</td><td>S0-T06</td><td>P0</td><td>3.0</td><td>签名校验通过；干净设备安装成功；覆盖旧版不冲突；<code>bm dump</code> 版本唯一</td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>S5-T02</td><td>版本常量单一真源</td><td>构建脚本</td><td>—</td><td>P1</td><td>1.5</td><td>4 处（<code>Index.ets</code> <code>APP_VERSION</code> / <code>BUILD_TIME</code>、<code>napi_init.cpp</code> <code>kVersion</code>、<code>app.json5</code>）比对 exit 0；解包 HAP grep 同一串命中 4/4</td><td>低</td></tr>
+    <tr><td>S5-T03</td><td>rawfile 强制重建校验</td><td>校验脚本</td><td>—</td><td>P1</td><td>1.0</td><td>改 <code>session.html</code> 后解包 HAP 必命中新字符串；不一致时脚本 exit ≠ 0</td><td>中</td></tr>
+    <tr><td>S5-T04</td><td>隐私二次确认与权限最小化</td><td>确认弹窗 + 权限对照表</td><td>S5-T01</td><td>P0</td><td>1.5</td><td>首次共享出现确认弹窗（截图）；拒绝后 trace 无 <code>start</code> 记录；权限 dump = 3 条且逐条有使用点</td><td>中</td></tr>
+    <tr><td>S5-T05</td><td>包体与启动优化</td><td>优化报告</td><td>T01</td><td>P2</td><td>1.5</td><td>HAP ≤20 MB（当前基线 1.75 MB）；冷启动 ≤2 s；前端产物 gzip 后 ≤3 MB</td><td>低</td></tr>
+    <tr><td>S5-T06</td><td>设置 / 诊断面板产品化</td><td>面板 + 日志导出</td><td>S4-T06</td><td>P1</td><td>2.0</td><td>面板显示 6 项指标（分辨率 / fps / 码率 / 丢包 / 延迟 / 编码器）；导出文件可在文件管理器看到</td><td>低</td></tr>
+    <tr><td>S5-T07</td><td>Release 回归与交付文档</td><td>回归清单 + 用户手册</td><td>S1–S5 全部</td><td>P0</td><td>3.0</td><td>12 项 E2E 全绿并归档；按文档从零安装 1/1 成功；回滚步骤可执行</td><td><span class="pill p-no">高</span></td></tr>
+  </tbody>
+</table>
+
+<h3>6.7 X1 4K stretch（3 项 / 6.0 人日，不计入 V1）</h3>
+<table class="wbs">
+  <thead><tr><th style="width:62px">ID</th><th style="width:132px">任务</th><th style="width:120px">交付物</th><th style="width:62px">前置</th><th style="width:38px">P</th><th style="width:44px">人日</th><th>验收判据</th><th style="width:44px">风险</th></tr></thead>
+  <tbody>
+    <tr><td>X1-T01</td><td>4K 测法（运动源 vs 补帧双测）</td><td>4k-method.md</td><td>S2-T02, S0-T05</td><td>P1</td><td>1.5</td><td>两法各产出 <code>(fps, convAvg, pullAvg, pushed, frames, encoderImplementation)</code> 六元组；<strong>能判定瓶颈落在采集 / 转换 / 拷贝 / 编码哪一段</strong></td><td>中</td></tr>
+    <tr><td>X1-T02</td><td>4K 全链路门槛</td><td>4K 发送实现 + 证据</td><td>X1-T01, S2-T06</td><td>P1</td><td>3.0</td><td>运动源下 <code>frameWidth=3120</code>、<code>frameHeight=2080</code>、<code>fps≥25</code>、<code>encoderImplementation</code> 含硬件标识，<strong>四条同时成立</strong></td><td><span class="pill p-no">高</span></td></tr>
+    <tr><td>X1-T03</td><td>4K 降档策略与结论</td><td>自动降档 + 结论报告</td><td>X1-T02</td><td>P2</td><td>1.5</td><td><code>fps&lt;20</code> 持续 10 s 自动降 1440p；观众黑屏 ≤1 s；报告含「成立 / 不成立」与证据表</td><td>中</td></tr>
+  </tbody>
+</table>
+
+<h3>6.8 工时汇总</h3>
+<table class="dense">
+  <thead><tr><th>阶段</th><th style="width:80px">任务数</th><th style="width:80px">人日</th><th style="width:90px">AI</th><th style="width:90px">用户手动</th><th style="width:90px">关键路径</th></tr></thead>
+  <tbody>
+    <tr><td>S0 基线冻结</td><td>6</td><td>5.3</td><td>4.5</td><td>0.8</td><td>是</td></tr>
+    <tr><td>S1 架构探针</td><td>8</td><td>15.8</td><td>14.3</td><td>1.5</td><td><strong>是</strong></td></tr>
+    <tr><td>S2 采集与注入</td><td>8</td><td>16.0</td><td>15.5</td><td>0.5</td><td>部分</td></tr>
+    <tr><td>S3 服务端与互通</td><td>7</td><td>15.0</td><td>14.0</td><td>1.0</td><td><strong>是</strong></td></tr>
+    <tr><td>S4 音频与长稳</td><td>6</td><td>13.5</td><td>12.5</td><td>1.0</td><td>否（并行）</td></tr>
+    <tr><td>S5 工程化交付</td><td>7</td><td>13.5</td><td>11.5</td><td>2.0</td><td>是</td></tr>
+    <tr><td><strong>V1 合计</strong></td><td><strong>42</strong></td><td><strong>79.1</strong></td><td><strong>72.3</strong></td><td><strong>6.8</strong></td><td>26.8 人日</td></tr>
+    <tr><td>X1 4K stretch</td><td>3</td><td>6.0</td><td>6.0</td><td>0</td><td>否</td></tr>
+    <tr><td><strong>全部合计</strong></td><td><strong>45</strong></td><td><strong>85.1</strong></td><td><strong>78.3</strong></td><td><strong>6.8</strong></td><td>—</td></tr>
+  </tbody>
+</table>
+
+<h2>7. 依赖关系</h2>
+
+<p>下图是<strong>阶段级拓扑</strong>：六个阶段列 + 一条 stretch 支线，高亮块为关键路径任务。任务级精确依赖见 §7.2 边表——以边表为准，图只用于看整体推进方向。</p>
+
+<div class="fig">
+<svg viewBox="0 0 1000 410" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'HarmonyOS Sans SC','PingFang SC',sans-serif">
+  <defs>
+    <marker id="ar" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0,0 L7,3.5 L0,7 z" fill="#8a97a8"/>
+    </marker>
+  </defs>
+
+  <g stroke="#e3e7ee" fill="#fbfcfe">
+    <rect x="8"   y="20" width="156" height="240" rx="10"/>
+    <rect x="172" y="20" width="156" height="240" rx="10"/>
+    <rect x="336" y="20" width="156" height="240" rx="10"/>
+    <rect x="500" y="20" width="156" height="240" rx="10"/>
+    <rect x="664" y="20" width="156" height="240" rx="10" stroke-dasharray="5 4"/>
+    <rect x="828" y="20" width="156" height="240" rx="10"/>
+  </g>
+
+  <g font-size="11" font-weight="700" fill="#3d4655">
+    <text x="16"  y="38">S0 基线 5.3</text>
+    <text x="180" y="38">S1 探针 15.8</text>
+    <text x="344" y="38">S2 采集注入 16.0</text>
+    <text x="508" y="38">S3 真实互通 15.0</text>
+    <text x="672" y="38">S4 音频长稳 13.5</text>
+    <text x="836" y="38">S5 工程化 13.5</text>
+  </g>
+
+  <g fill="#ffffff" stroke="#cfd6e2">
+    <rect x="16"  y="52"  width="140" height="21" rx="5"/>
+    <rect x="16"  y="76"  width="140" height="21" rx="5"/>
+    <rect x="16"  y="100" width="140" height="21" rx="5"/>
+    <rect x="16"  y="148" width="140" height="21" rx="5"/>
+    <rect x="16"  y="172" width="140" height="21" rx="5"/>
+    <rect x="180" y="52"  width="140" height="21" rx="5"/>
+    <rect x="180" y="148" width="140" height="21" rx="5"/>
+    <rect x="180" y="172" width="140" height="21" rx="5"/>
+    <rect x="180" y="196" width="140" height="21" rx="5"/>
+    <rect x="344" y="52"  width="140" height="21" rx="5"/>
+    <rect x="344" y="76"  width="140" height="21" rx="5"/>
+    <rect x="344" y="100" width="140" height="21" rx="5"/>
+    <rect x="344" y="124" width="140" height="21" rx="5"/>
+    <rect x="344" y="172" width="140" height="21" rx="5"/>
+    <rect x="344" y="196" width="140" height="21" rx="5"/>
+    <rect x="344" y="220" width="140" height="21" rx="5"/>
+    <rect x="508" y="52"  width="140" height="21" rx="5"/>
+    <rect x="508" y="124" width="140" height="21" rx="5"/>
+    <rect x="508" y="172" width="140" height="21" rx="5"/>
+    <rect x="508" y="196" width="140" height="21" rx="5"/>
+    <rect x="672" y="52"  width="140" height="21" rx="5"/>
+    <rect x="672" y="76"  width="140" height="21" rx="5"/>
+    <rect x="672" y="100" width="140" height="21" rx="5"/>
+    <rect x="672" y="124" width="140" height="21" rx="5"/>
+    <rect x="672" y="172" width="140" height="21" rx="5"/>
+    <rect x="836" y="52"  width="140" height="21" rx="5"/>
+    <rect x="836" y="76"  width="140" height="21" rx="5"/>
+    <rect x="836" y="100" width="140" height="21" rx="5"/>
+    <rect x="836" y="124" width="140" height="21" rx="5"/>
+    <rect x="836" y="148" width="140" height="21" rx="5"/>
+    <rect x="836" y="172" width="140" height="21" rx="5"/>
+  </g>
+
+  <g fill="#eaf1fe" stroke="#1f5fd0">
+    <rect x="16"  y="124" width="140" height="21" rx="5"/>
+    <rect x="180" y="76"  width="140" height="21" rx="5"/>
+    <rect x="180" y="100" width="140" height="21" rx="5"/>
+    <rect x="180" y="124" width="140" height="21" rx="5"/>
+    <rect x="180" y="220" width="140" height="21" rx="5"/>
+    <rect x="344" y="148" width="140" height="21" rx="5"/>
+    <rect x="508" y="76"  width="140" height="21" rx="5"/>
+    <rect x="508" y="100" width="140" height="21" rx="5"/>
+    <rect x="508" y="148" width="140" height="21" rx="5"/>
+    <rect x="672" y="148" width="140" height="21" rx="5"/>
+    <rect x="836" y="196" width="140" height="21" rx="5"/>
+  </g>
+
+  <g font-size="9.5" font-family="SFMono-Regular,Consolas,Menlo,monospace" fill="#243043">
+    <text x="22"  y="66">S0-T01 事实归档 0.5</text>
+    <text x="22"  y="90">S0-T02 上游全仓 0.5</text>
+    <text x="22"  y="114">S0-T03 协议抽取 2.0</text>
+    <text x="22"  y="138">S0-T04 服务端 1.5 ★</text>
+    <text x="22"  y="162">S0-T05 压测素材 0.5</text>
+    <text x="22"  y="186">S0-T06 包名签名 0.3</text>
+    <text x="186" y="66">S1-T01 单HAP 1.0</text>
+    <text x="186" y="90">S1-T02 三拓扑 3.0 ★</text>
+    <text x="186" y="114">S1-T03 WS探针 2.0 ★</text>
+    <text x="186" y="138">S1-T04 拓扑A 3.0 ★</text>
+    <text x="186" y="162">S1-T05 拓扑B 2.5</text>
+    <text x="186" y="186">S1-T06 注入CSP 2.0</text>
+    <text x="186" y="210">S1-T07 生成器 2.0</text>
+    <text x="186" y="234">S1-T08 ADR-001 0.3 ★</text>
+    <text x="350" y="66">S2-T01 降采样 3.0</text>
+    <text x="350" y="90">S2-T02 补帧时钟 2.0</text>
+    <text x="350" y="114">S2-T03 跨语言 2.0</text>
+    <text x="350" y="138">S2-T04 shim 3.0</text>
+    <text x="350" y="162">S2-T05 基址改写 2.0 ★</text>
+    <text x="350" y="186">S2-T06 发送参数 1.5</text>
+    <text x="350" y="210">S2-T07 黑屏复验 1.5</text>
+    <text x="350" y="234">S2-T08 分辨率 1.0</text>
+    <text x="514" y="66">S3-T01 常驻服务 2.0</text>
+    <text x="514" y="90">S3-T02 信令联调 3.0 ★</text>
+    <text x="514" y="114">S3-T03 SFU订阅 3.0 ★</text>
+    <text x="514" y="138">S3-T04 TURN 1.0</text>
+    <text x="514" y="162">S3-T05 观众取证 2.0 ★</text>
+    <text x="514" y="186">S3-T06 生命周期 2.5</text>
+    <text x="514" y="210">S3-T07 预设热切 1.5</text>
+    <text x="678" y="66">S4-T01 麦克风 2.0</text>
+    <text x="678" y="90">S4-T02 ovf修复 2.5</text>
+    <text x="678" y="114">S4-T03 音频轨 2.0</text>
+    <text x="678" y="138">S4-T04 后台保活 2.0</text>
+    <text x="678" y="162">S4-T05 30min长稳 3.0 ★</text>
+    <text x="678" y="186">S4-T06 故障恢复 2.0</text>
+    <text x="842" y="66">S5-T01 签名包名 3.0</text>
+    <text x="842" y="90">S5-T02 版本真源 1.5</text>
+    <text x="842" y="114">S5-T03 rawfile 1.0</text>
+    <text x="842" y="138">S5-T04 隐私确认 1.5</text>
+    <text x="842" y="162">S5-T05 包体优化 1.5</text>
+    <text x="842" y="186">S5-T06 诊断面板 2.0</text>
+    <text x="842" y="210">S5-T07 回归文档 3.0 ★</text>
+  </g>
+
+  <g fill="none" stroke="#8a97a8" stroke-width="1.2" marker-end="url(#ar)">
+    <path d="M164,66 L172,66"/><path d="M164,138 L172,138"/><path d="M164,210 L172,210"/>
+    <path d="M328,66 L336,66"/><path d="M328,138 L336,138"/><path d="M328,210 L336,210"/>
+    <path d="M492,66 L500,66"/><path d="M492,138 L500,138"/><path d="M492,210 L500,210"/>
+    <path d="M656,66 L664,66"/><path d="M656,138 L664,138"/><path d="M656,210 L664,210"/>
+    <path d="M820,66 L828,66"/><path d="M820,138 L828,138"/><path d="M820,210 L828,210"/>
+    <path d="M414,260 L414,296"/>
+  </g>
+
+  <rect x="336" y="296" width="156" height="86" rx="10" fill="#f7f8fa" stroke="#c8ceda" stroke-dasharray="5 4"/>
+  <text x="344" y="315" font-size="11" font-weight="700" fill="#6b7684">X1 4K stretch 6.0</text>
+  <text x="344" y="333" font-size="9.5" font-family="SFMono-Regular,Consolas,Menlo,monospace" fill="#3d4655">X1-T01 测法 1.5</text>
+  <text x="344" y="349" font-size="9.5" font-family="SFMono-Regular,Consolas,Menlo,monospace" fill="#3d4655">X1-T02 4K 门槛 3.0</text>
+  <text x="344" y="365" font-size="9.5" font-family="SFMono-Regular,Consolas,Menlo,monospace" fill="#3d4655">X1-T03 降档结论 1.5</text>
+  <text x="420" y="284" font-size="9.5" fill="#6b7684">不阻塞 M5</text>
+
+  <g font-size="10" fill="#6b7684">
+    <rect x="512" y="300" width="14" height="12" rx="3" fill="#eaf1fe" stroke="#1f5fd0"/>
+    <text x="532" y="310">★ = 关键路径任务（合计 26.8 人日）</text>
+    <rect x="512" y="322" width="14" height="12" rx="3" fill="#ffffff" stroke="#cfd6e2"/>
+    <text x="532" y="332">普通任务</text>
+    <rect x="512" y="344" width="14" height="12" rx="3" fill="#f7f8fa" stroke="#c8ceda" stroke-dasharray="3 2"/>
+    <text x="532" y="354">单列 stretch，失败不影响 V1 交付</text>
+  </g>
+</svg>
+<p class="cap">阶段级依赖拓扑：横向串行（S0→S1→S2→S3→S5），S4 与 S3 并行，X1 自 S2 分出且独立。</p>
+</div>
+
+<h3>7.2 任务级依赖边表（以本表为准）</h3>
+<table class="dense">
+  <thead><tr><th style="width:120px">From</th><th style="width:190px">To</th><th>依赖性质</th></tr></thead>
+  <tbody>
+    <tr><td>S0-T02</td><td>S0-T03 / S0-T04</td><td>协议抽取与服务端部署都需要全仓代码（含 <code>cmd/piik-server</code> 与端口常量）</td></tr>
+    <tr><td>S0-T03</td><td>S3-T02</td><td>信令字段结构是联调的前提；缺它只能盲试</td></tr>
+    <tr><td>S0-T04</td><td>S1-T01 / S3-T01</td><td>服务端就位才能做加载拓扑探针（页面从哪来）</td></tr>
+    <tr><td>S0-T05</td><td>S2-T02 / X1-T01</td><td>运动源素材是补帧判据与 4K 测法的基准</td></tr>
+    <tr><td>S0-T06</td><td>S1-T01 / S5-T01</td><td>包名决定「单 HAP 合并」策略与签名方案</td></tr>
+    <tr><td>S1-T01</td><td>S1-T02 / T03 / T06 / T07 / S2-T01</td><td>探针工程是所有能力验证的载体</td></tr>
+    <tr><td>S1-T02</td><td>S1-T03 / S1-T04 / S1-T05</td><td>secure context 结论决定 WS 是否可行、A/B 拓扑谁上</td></tr>
+    <tr><td>S1-T03</td><td>S1-T04 / S1-T05</td><td>mixed content 结论决定要不要 wss / 同源反代</td></tr>
+    <tr><td>S1-T02…T07</td><td>S1-T08</td><td>ADR 汇总所有探针结论后冻结拓扑</td></tr>
+    <tr><td>S1-T08</td><td>S2-T05</td><td>拓扑冻结后才写基址改写层（改哪些 URL 由拓扑决定）</td></tr>
+    <tr><td>S1-T06, S1-T07, S2-T01</td><td>S2-T04</td><td>注入可用 + 轨可用 + 有帧，三者齐了 shim 才能返回有效流</td></tr>
+    <tr><td>S2-T04</td><td>S2-T06 / S2-T07</td><td>有共享源才能调发送参数、才能复验黑屏</td></tr>
+    <tr><td>S2-T05</td><td>S3-T02</td><td>信令可达是联调前提</td></tr>
+    <tr><td>S2-T06</td><td>S3-T07 / X1-T02</td><td>码率与编码器偏好定了才能做预设热切换与 4K 门槛</td></tr>
+    <tr><td>S3-T01</td><td>S3-T02</td><td>服务常驻才能反复联调</td></tr>
+    <tr><td>S3-T02</td><td>S3-T03 / S3-T04 / S3-T06</td><td>信令通才能订阅 SFU、试 TURN、测重连</td></tr>
+    <tr><td>S3-T03</td><td>S3-T05 / S3-T07</td><td>有真实媒体流才能取证与切画质</td></tr>
+    <tr><td>S3-T05</td><td>S4-T05</td><td>30 min 长稳依赖端到端链路已稳定</td></tr>
+    <tr><td>S4-T01</td><td>S4-T02 / S4-T03</td><td>先定麦克风归属，再改环缓冲与注入</td></tr>
+    <tr><td>S4-T03</td><td>S4-T04</td><td>有音频轨才能验后台保活是否真的在推流</td></tr>
+    <tr><td>S4-T05</td><td>S5-T07</td><td>长稳通过才进 Release 回归</td></tr>
+    <tr><td>S4-T06</td><td>S5-T06</td><td>诊断面板要展示错误码表</td></tr>
+    <tr><td>X1-T01</td><td>X1-T02 → X1-T03</td><td>先有可信测法，再判 4K，最后定降档</td></tr>
+  </tbody>
+</table>
+
+<h2>8. 关键路径与排期</h2>
+
+<h3>8.1 关键路径（26.8 人日，占 V1 的 34%）</h3>
+<div class="step">
+  <span class="n">S0-T04 1.5</span><span class="a">→</span>
+  <span class="n">S1-T01 1.0</span><span class="a">→</span>
+  <span class="n">S1-T02 3.0</span><span class="a">→</span>
+  <span class="n">S1-T03 2.0</span><span class="a">→</span>
+  <span class="n">S1-T04 3.0</span><span class="a">→</span>
+  <span class="n">S1-T08 0.3</span><span class="a">→</span>
+  <span class="n">S2-T05 2.0</span><span class="a">→</span>
+  <span class="n">S3-T02 3.0</span><span class="a">→</span>
+  <span class="n">S3-T03 3.0</span><span class="a">→</span>
+  <span class="n">S3-T05 2.0</span><span class="a">→</span>
+  <span class="n">S4-T05 3.0</span><span class="a">→</span>
+  <span class="n">S5-T07 3.0</span>
+</div>
+<p><strong>第二条近关键路径（23.5 人日）：</strong><code>S1-T01 → S1-T06 → S1-T07 → S2-T04 → S2-T07 → S3-T02 → …</code>——这条线的特点是<strong>每一步都可能推倒重来</strong>（注入时序、generator 行为、黑屏根因），因此虽然短于人日，但<strong>方差最大</strong>。</p>
+<p><strong>X1 支线（8.5 人日）：</strong><code>S0-T05 → S2-T02 → X1-T01 → X1-T02 → X1-T03</code>，可在 M5 后独立启动。</p>
+
+<h3>8.2 三档日历</h3>
+<p>单执行者、并行度有限，实际日历由<strong>总工时</strong>而非关键路径决定。折算模型：<code>周数 =（AI 人日 × 系数 + 用户人日 + 外部等待天数）÷ 5</code>。</p>
+<table class="dense">
+  <thead><tr><th style="width:70px">档位</th><th style="width:90px">AI 折算系数</th><th style="width:90px">装机轮次</th><th style="width:150px">外部等待</th><th>计算</th><th style="width:80px">日历</th></tr></thead>
+  <tbody>
+    <tr><td>乐观</td><td>0.60</td><td>16</td><td>0 天</td><td><code>(72.3×0.6 + 6.8)/5 = 10.0</code></td><td><strong>10 周</strong></td></tr>
+    <tr><td><strong>现实</strong></td><td>0.85</td><td>22</td><td>5 天（证书 / 服务端到位）</td><td><code>(72.3×0.85 + 6.8 + 5)/5 = 14.7</code></td><td><strong>15 周</strong></td></tr>
+    <tr><td>悲观</td><td>1.10</td><td>26</td><td>20 天（包名/证书 + 主机延期各 2 周）</td><td><code>(72.3×1.1 + 6.8 + 20)/5 = 21.3</code></td><td><strong>21 周</strong></td></tr>
+  </tbody>
+</table>
+<div class="callout warn">
+  <p><strong>口径说明：</strong>用户手动 6.8 人日已含在任务工时内（约 22 轮 × 0.3 人日）；但单轮真实峰值是 0.5–1 人日（含来回沟通与失败重装），故悲观档按 26 轮计。X1 若启动，在 M5 后追加 <code>6 ÷ 5 × 系数</code> ≈ 1.5–2.5 周。</p>
+</div>
+
+<h3>8.3 里程碑甘特（现实 15 周为基线，画布留到 22 周）</h3>
+<div class="fig">
+  <div class="gantt">
+    <div class="row">
+      <div class="lbl"></div>
+      <div class="h">W1</div><div class="h">W2</div><div class="h">W3</div><div class="h">W4</div><div class="h">W5</div><div class="h">W6</div><div class="h">W7</div><div class="h">W8</div><div class="h">W9</div><div class="h">W10</div><div class="h">W11</div><div class="h">W12</div><div class="h">W13</div><div class="h">W14</div><div class="h">W15</div><div class="h">W16</div><div class="h">W17</div><div class="h">W18</div><div class="h">W19</div><div class="h">W20</div><div class="h">W21</div><div class="h">W22</div>
+    </div>
+    <div class="row"><div class="lbl">S0 基线冻结 5.3</div><div class="bar" style="grid-column:2 / span 1" title="W1"></div></div>
+    <div class="row"><div class="lbl">S1 架构探针 15.8</div><div class="bar" style="grid-column:3 / span 3" title="W2–W4"></div></div>
+    <div class="row"><div class="lbl">S2 采集与注入 16.0</div><div class="bar" style="grid-column:5 / span 4" title="W4–W7"></div></div>
+    <div class="row"><div class="lbl">S3 服务端与互通 15.0</div><div class="bar" style="grid-column:7 / span 5" title="W6–W10"></div></div>
+    <div class="row"><div class="lbl">S4 音频与长稳 13.5</div><div class="bar warn" style="grid-column:9 / span 6" title="W8–W13"></div></div>
+    <div class="row"><div class="lbl">S5 工程化交付 13.5</div><div class="bar ok" style="grid-column:13 / span 4" title="W12–W15"></div></div>
+    <div class="row"><div class="lbl">X1 4K stretch 6.0</div><div class="bar low" style="grid-column:17 / span 4" title="W16–W19（可选）"></div></div>
+  </div>
+  <div class="ms">
+    <div style="text-align:left;color:#6b7684;font-weight:400">里程碑</div>
+    <div></div><div></div><div>▲M1</div><div></div><div></div><div></div><div>▲M2</div><div></div><div></div><div>▲M3</div><div></div><div></div><div>▲M4</div><div></div><div>▲M5</div><div></div><div></div><div></div><div>▲M6</div><div></div><div></div><div></div>
+  </div>
+  <p class="cap">蓝色 = 主链；橙色 = 与 S3 并行的音频长稳；绿色 = 交付；灰色 = 可选 stretch。▲ 为里程碑落点。</p>
+  <p class="cap" style="text-align:left">阶段条在 W4–W13 有重叠：这表示在该区间内<strong>同一执行者可在阶段间并行推进</strong>（例如下午改音频环缓冲、上午等观众端取证），并非需要两个执行者。现实档 15 周 ≈ 75 个工作日，对应 72.3 AI 人日 / 系数 0.85 ≈ 85 当量人日的吞吐——这是本计划最紧的一条假设，也是悲观档 21 周的来源。</p>
+</div>
+
+<h2>9. 里程碑</h2>
+<table class="dense">
+  <thead><tr><th style="width:56px">编号</th><th style="width:120px">名称</th><th style="width:110px">包含任务</th><th style="width:66px">落点</th><th>出口判据</th><th style="width:230px">对外可演示</th></tr></thead>
+  <tbody>
+    <tr><td><strong>M1</strong></td><td>架构定案</td><td>S0 全部 + S1 全部</td><td>W3</td><td>ADR-001 冻结唯一拓扑；三份 <code>cap-*.json</code> 落盘；piik 首页真机加载且业务资源 404 = 0；WS 101；generator 轨 live 60 s</td><td>平板上打开 piik 房间页，服务端日志显示 host 已连接</td></tr>
+    <tr><td><strong>M2</strong></td><td>1080p 本机回环</td><td>S2 全部</td><td>W7</td><td><code>outbound-rtp</code> 1920×1280 ≥25 fps（运动源）；<code>convAvg≤8 ms</code>；丢帧 ≤1%；60 s 非黑</td><td>同页双 PC，平板上看到自己的桌面实时镜像（无声）</td></tr>
+    <tr><td><strong>M3</strong></td><td>服务端真实互通</td><td>S3-T01…T05</td><td>W10</td><td>观众 10 min fps ≥25、<code>freezeCount=0</code>、jitter ≤30 ms、glass-to-glass ≤300 ms</td><td>另一台电脑浏览器输房间码，看到平板桌面</td></tr>
+    <tr><td><strong>M4</strong></td><td>音频与长稳</td><td>S4 全部</td><td>W13</td><td>30 min 带声；<code>ovf≤200 ms</code>；后台 5 min 不停；内存增长 ≤10%</td><td>边放视频边说话，观众听到系统声 + 人声；切后台不断流</td></tr>
+    <tr><td><strong>M5</strong></td><td><strong>V1 交付</strong></td><td>S5 全部</td><td>W15</td><td>正式签名 HAP；4 处版本一致；12 项回归全绿；文档安装 1/1</td><td>拿到可安装包 + 一页使用说明 + 回归证据包</td></tr>
+    <tr><td><strong>M6</strong></td><td>4K stretch</td><td>X1 全部</td><td>W19</td><td>四条门槛同时成立，<strong>或</strong>出「不成立」结论报告并关闭</td><td>3120×2080 实时镜像；或一份说明为什么不做</td></tr>
+  </tbody>
+</table>
+
+<h2>10. 验收标准（三层）</h2>
+
+<h3>10.1 L0 — 单元 / 逻辑（本机可跑，无需装机）</h3>
+<p>这一层的意义在于<strong>把能离线验证的断言全部前移</strong>，因为装机是本计划最贵的资源。</p>
+<table class="dense">
+  <thead><tr><th style="width:66px">编号</th><th>判据</th><th style="width:250px">方法</th></tr></thead>
+  <tbody>
+    <tr><td>L0-1</td><td>基址改写 12 例全过：<code>resource://rawfile/signal → ws://IP:8787/signal</code>、<code>/api/x → http://IP:8787/api/x</code>，覆盖相对/绝对/带端口/带查询四类</td><td>Node 侧纯函数测试</td></tr>
+    <tr><td>L0-2</td><td>I420 尺寸断言：1920×1280 → Y 2,457,600 B、U/V 各 614,400 B、合计 3,686,400 B；行宽无 padding</td><td>原生单测 / trace 断言</td></tr>
+    <tr><td>L0-3</td><td>降采样正确性：与独立参考实现逐像素 <code>max diff ≤2</code>；Y 平面 PSNR ≥38 dB</td><td>离线图像比对</td></tr>
+    <tr><td>L0-4</td><td>版本一致性：4 处常量比对 exit 0</td><td>构建脚本</td></tr>
+    <tr><td>L0-5</td><td>trace 解析器：30 s 日志算出的 <code>fps / convAvg / pullAvg</code> 与原生输出误差 ≤1%</td><td>解析器单测</td></tr>
+    <tr><td>L0-6</td><td>HAP 解包字符串断言：<code>session.html</code> 含 <code>mRecvAudio</code>；版本串命中 4/4</td><td>解包 + grep</td></tr>
+  </tbody>
+</table>
+
+<h3>10.2 L1 — 单端指标（<code>outbound-rtp</code> + 原生计数器）</h3>
+<div class="callout warn">
+  <p><strong>测量条件强制：</strong>所有 fps 类判据必须在<strong>运动源</strong>（S0-T05 的 1080p30 时间码视频）下测量。静止桌面下的低帧是采集特性，不是缺陷，不能作为判据。</p>
+</div>
+<table class="dense">
+  <thead><tr><th style="width:66px">编号</th><th style="width:280px">判据</th><th>门槛</th></tr></thead>
+  <tbody>
+    <tr><td>L1-1</td><td><code>frameWidth / frameHeight</code></td><td><code>1920 / 1280</code></td></tr>
+    <tr><td>L1-2</td><td><code>framesPerSecond</code>（运动源）</td><td>≥25（目标 29.5）</td></tr>
+    <tr><td>L1-3</td><td><code>qualityLimitationReason</code></td><td><code>none</code> 采样占比 ≥95%</td></tr>
+    <tr><td>L1-4</td><td><code>convAvg</code> / 跨语言 p95 / 丢帧率</td><td>≤8,000 us / ≤3 ms / ≤1%</td></tr>
+    <tr><td>L1-5</td><td>音频 <code>ovf</code> 累计 / 混音 <code>peak</code></td><td>≤200 ms per 30 min / &lt;0.99</td></tr>
+    <tr><td>L1-6</td><td>内存增长 / <code>pushed_fps</code>（静态桌面）</td><td>≤10% / ≥29.5</td></tr>
+  </tbody>
+</table>
+
+<h3>10.3 L2 — 端到端（真实 piik-server + 第二台设备浏览器）</h3>
+<table class="dense">
+  <thead><tr><th style="width:66px">编号</th><th style="width:280px">判据</th><th>门槛</th></tr></thead>
+  <tbody>
+    <tr><td>L2-1</td><td>观众 <code>inbound-rtp.framesPerSecond</code></td><td>≥25，连续 10 min</td></tr>
+    <tr><td>L2-2</td><td><code>freezeCount</code> / <code>jitter</code> / 丢包率</td><td>0 / ≤30 ms / ≤2%</td></tr>
+    <tr><td>L2-3</td><td>glass-to-glass 延迟（时间码法）</td><td>≤300 ms（10 次中位数）</td></tr>
+    <tr><td>L2-4</td><td>稳定性</td><td>30 min 无重连；切后台 5 min 不断流</td></tr>
+    <tr><td>L2-5</td><td>恢复能力</td><td>拔网 5 s → ≤10 s 恢复画面</td></tr>
+    <tr><td>L2-6</td><td>合规</td><td>首次共享二次确认出现 1 次；拒绝后零采集（trace 无 <code>start</code>）</td></tr>
+  </tbody>
+</table>
+
+<h2>11. 风险登记表（18 条）</h2>
+<table class="dense">
+  <thead><tr><th style="width:44px">ID</th><th style="width:170px">风险</th><th style="width:180px">触发条件 / 征兆</th><th style="width:70px">影响</th><th style="width:52px">概率</th><th>应对预案（降级阶梯）</th><th style="width:52px">阶段</th></tr></thead>
+  <tbody>
+    <tr><td>R01</td><td>secure context 断链</td><td><code>captureDisplay</code> 抛 <code>getDisplayMedia unavailable</code>；<code>typeof navigator.mediaDevices === "undefined"</code></td><td>无法共享</td><td><span class="pill p-no">高</span></td><td>①首选拓扑 B（同源 HTTPS，<code>mediaDevices</code> 原生存在）→ ②拓扑 A 合成整个 <code>navigator.mediaDevices</code> 对象 → ③拓扑 C 仅作对照，不用于交付</td><td>S1</td></tr>
+    <tr><td>R02</td><td>mixed content 阻断 WS</td><td>控制台含 <code>Mixed Content</code>；<code>readyState</code> 恒 3</td><td>信令不通</td><td><span class="pill p-no">高</span></td><td>①wss 同源反代（拓扑 B）→ ②拓扑 A 改写为 ws 并实测放行 → ③若仍阻断，<strong>B 是唯一解，A 放弃</strong></td><td>S1</td></tr>
+    <tr><td>R03</td><td><code>resource://</code> 相对基址错</td><td>请求 <code>resource://rawfile/api/…</code>、<code>resource://rawfile/signal</code></td><td>页面空转</td><td><span class="pill p-no">高</span></td><td>①<code>WebSocket / fetch / XHR / EventSource</code> 四钩子改写 → ②注入 <code>&lt;base href&gt;</code> 兜底（受 CSP <code>base-uri</code> 限制）→ ③转拓扑 B</td><td>S1 / S2</td></tr>
+    <tr><td>R04</td><td>CSP 拒绝注入</td><td><code>Refused to execute inline script</code></td><td>shim 不生效</td><td>中</td><td>①<code>javaScriptOnDocumentStart</code> 属 embedder 注入，通常不受页面 CSP 约束（<strong>待实测</strong>）→ ②<code>onInterceptRequest</code> 改写 HTML 插 script（有 nonce 时不可行）→ ③服务端侧注入（拓扑 B，同源可控）</td><td>S1</td></tr>
+    <tr><td><strong>R05</strong></td><td><strong>伪造 <code>displaySurface</code> 触发 clone 隔离分支</strong></td><td>日志 <code>sender-frame-isolation-failed</code>；轨 <code>readyState==="ended"</code>；观众全黑</td><td>全黑</td><td><span class="pill p-no">高</span></td><td>①<strong>shim 的 <code>getSettings()</code> 不返回 <code>displaySurface</code></strong>，走 <code>sender-video-track.ts:30</code> 的 early-return → ②若必须带，则 patch <code>MediaStreamTrack.prototype.applyConstraints</code>，对无 <code>displaySurface</code> 的 video 轨 resolve no-op → ③绕开 <code>cloneSenderVideoTrack</code>，自建 <code>MediaStream</code> 直接 <code>addTrack</code></td><td>S1 / S2</td></tr>
+    <tr><td>R06</td><td>1080p 缩放 CPU 超预算</td><td><code>convAvg&gt;15000us</code>、掉帧</td><td>到不了 30 fps</td><td>中</td><td>①退 1560×1040（2×2 整数盒式，零除法）→ ②NEON 化单趟行缩放 → ③评估 GPU 缩放能力（<strong>需查官方文档</strong>）</td><td>S2</td></tr>
+    <tr><td>R07</td><td>补帧推高码率 / 功耗</td><td><code>targetBitrate</code> 打满、机身发热</td><td>掉档、耗电</td><td>中</td><td>①仅在实测 fps&lt;20 时补 → ②运动源不补 → ③补帧只复制 I420，<strong>禁重读 RGBA</strong></td><td>S2</td></tr>
+    <tr><td>R08</td><td>音频溢出 / 回声</td><td><code>ovf</code> 持续增长；观众听到回音</td><td>声音不可用</td><td><span class="pill p-no">高</span></td><td>①环容量按 4× 读取周期设计 → ②超限改滑窗丢最旧 → ③麦克风交 piik 的 <code>getUserMedia</code>（Chromium AEC），原生只出系统声</td><td>S4</td></tr>
+    <tr><td>R09</td><td>后台被冻结</td><td>切后台 <code>pushed_fps→0</code>、WS close</td><td>共享中断</td><td><span class="pill p-no">高</span></td><td>①<code>backgroundTaskManager</code> + <code>audioRecording</code> → ②持续写入静音 PCM 维持任务存活 → ③不达标则 V1 明确「仅前台共享」并写入文档，不硬吹</td><td>S4</td></tr>
+    <tr><td>R10</td><td>bundleName 冲突覆盖安装</td><td>装 A 后 B 消失；<code>bm dump</code> 版本错乱</td><td>证据串台</td><td><span class="pill p-no">高</span></td><td>①卸载 <code>piik-probe</code> 后单包交付 → ②新包名需重新申请 p7b（周期 1–3 天）→ ③每轮 HAP 文件名带版本号</td><td>S0 / S5</td></tr>
+    <tr><td>R11</td><td>hdc 不可用导致迭代慢</td><td><code>hdc list targets</code> Empty</td><td>每轮 0.5–1 人日</td><td><span class="pill p-low">已发生</span></td><td>①每包内置版本号 + 自检页 + 一键导出 trace → ②一次装机验多项 → ③把可离线验证的断言全部前移到 L0</td><td>全程</td></tr>
+    <tr><td>R12</td><td>piik 桌面 UI 不适配触控</td><td>按钮 &lt;44 px、依赖 hover</td><td>可用性差</td><td>中</td><td>①不改 piik，注入可选 CSS 放大点击区 → ②调 <code>setViewportSize</code> / 缩放策略 → ③V2 再评估原生壳</td><td>S3</td></tr>
+    <tr><td>R13</td><td>21 模块缺失致协议误判</td><td>字段名 / 枚举对不上、服务端 400</td><td>联调反复</td><td><span class="pill p-no">高</span></td><td>①先取全仓（S0-T02）→ ②协议层只透传不解析 → ③以服务端日志与 zod schema 为唯一真源</td><td>S0 / S3</td></tr>
+    <tr><td>R14</td><td>4K 不达标</td><td>运动源 <code>fps&lt;25</code> 或编码器为软编</td><td>stretch 失败</td><td><span class="pill p-no">高</span></td><td>①降 1440p / 1080p → ②出结论报告并关闭 M6 → ③<strong>不阻塞 M5</strong>（已单列）</td><td>X1</td></tr>
+    <tr><td>R15</td><td>包体超标</td><td>HAP &gt;20 MB</td><td>分发受限</td><td><span class="pill p-ok">低</span></td><td>①前端产物裁剪 sourcemap → ②rawfile 资源压缩 → ③当前基线仅 1.75 MB，余量充足</td><td>S5</td></tr>
+    <tr><td>R16</td><td>隐私合规（屏幕采集二次确认）</td><td>应用市场 / 法务要求</td><td>无法上架</td><td>中</td><td>①首启隐私弹窗 + 共享前二次确认 → ②明确告知「屏幕内容将传输至 &lt;服务器地址&gt;」→ ③日志脱敏</td><td>S5</td></tr>
+    <tr><td>R17</td><td><code>javaScriptOnDocumentStart</code> 行为不符</td><td>注入不执行或时机过晚</td><td>shim 失效</td><td>中</td><td>①实测三条时序证据 → ②退 <code>onPageBegin</code> 注入（有时序风险）→ ③服务端 HTML 注入（拓扑 B）</td><td>S1</td></tr>
+    <tr><td>R18</td><td>piik-server 无官方 Release</td><td>Release 页 404 / 架构不符</td><td>S3 全阻塞</td><td>中</td><td>①用户在 x86 机器 <code>go build ./cmd/piik-server</code> → ②容器镜像 → ③最差降级为「自建最小信令 + 同页双 PC」，并<strong>明确标注非 piik 互通</strong></td><td>S0</td></tr>
+  </tbody>
+</table>
+
+<h2>12. 未覆盖 / 待定清单（18 条）</h2>
+<div class="callout bad">
+  <p><strong>本节是诚实标注，不是待办。</strong>列在这里的每一条，都是「本计划不解决」或「必须先拿到外部输入才能继续」的事项。不做这些，前面 45 个任务会卡在具体某一步。</p>
+</div>
+<table class="dense">
+  <thead><tr><th style="width:44px">#</th><th style="width:230px">事项</th><th style="width:170px">卡住的任务</th><th>需要谁提供 / 如何解决</th></tr></thead>
+  <tbody>
+    <tr><td>G01</td><td>上游完整仓库（21 个缺失模块：<code>shared/protocol</code>、<code>remote-control/protocol</code>、<code>native/discovery-ports</code> 等）</td><td>S0-T03、S3-T02/T06/T07</td><td><strong>用户提供仓库访问</strong>。缺它时协议字段只能反推，联调必然反复</td></tr>
+    <tr><td>G02</td><td>piik-server 官方 Release 产物（架构 / 版本）</td><td>S0-T04、S3-T01</td><td>用户确认来源；无官方包则按 R18 自行 <code>go build</code></td></tr>
+    <tr><td>G03</td><td>部署主机（哪台机器、OS、是否常开、防火墙策略）</td><td>S3 全部</td><td>用户</td></tr>
+    <tr><td>G04</td><td>第二台设备 / 第二块屏（观众端）</td><td>S3-T05、L2 全部</td><td>用户</td></tr>
+    <tr><td>G05</td><td>远程控制 / 被控</td><td>—</td><td><strong>本计划明确排除</strong>：鸿蒙三方应用无法向他人窗口注入输入；<code>@ohos.multimodalInput.inputMonitor</code> 只能监听</td></tr>
+    <tr><td>G06</td><td>剪贴板同步 / 文件传输</td><td>—</td><td><strong>排除</strong>：上游快照中不存在该能力（无 RTCDataChannel 使用）</td></tr>
+    <tr><td>G07</td><td>画中画</td><td>—</td><td><code>documentPictureInPicture</code> 为 <code>undefined</code>；需系统窗口能力自建，V2 之后</td></tr>
+    <tr><td>G08</td><td>包名与正式签名证书</td><td>S1-T01、S5-T01</td><td>用户 / 开发者账号。当前 p7b 绑死 <code>com.example.apptemplate</code> + 3 个 UDID 白名单</td></tr>
+    <tr><td>G09</td><td>TURN 公网部署</td><td>S3-T04</td><td>用户。跨网场景 V1 不验证，标可选</td></tr>
+    <tr><td>G10</td><td>4K（3120×2080@25）是否成立</td><td>X1 全部</td><td><strong>未证实也未证伪</strong>，靠 X1 实测出结论</td></tr>
+    <tr><td>G11</td><td><code>onSslErrorEventReceive</code> 在 API 26 的放行语义</td><td>S1-T05</td><td><strong>需查官方文档核实</strong>。拓扑 B 依赖它放行自签证书</td></tr>
+    <tr><td>G12</td><td><code>MediaStreamTrackGenerator</code> 长期支持与稳定性</td><td>S2-T04、S4-T05</td><td>全方案基石，目前只有单次 300 帧验证；需查文档 + 30 min 长稳实测</td></tr>
+    <tr><td>G13</td><td>多显示器 / 外接屏采集</td><td>S2-T08</td><td><code>OH_CAPTURE_HOME_SCREEN</code> 是否只覆盖主屏 <strong>需查文档 + 实测</strong></td></tr>
+    <tr><td>G14</td><td>系统音频内录可用性（piik 会话内）</td><td>S4-T02</td><td>已有 PCM 双路证据，但未在真实会话链路验证</td></tr>
+    <tr><td>G15</td><td>能耗 / 发热基线</td><td>S4-T05</td><td>无量化标准，仅设 ≤45 ℃ 观察值；需用户定义可接受阈值</td></tr>
+    <tr><td>G16</td><td>piik 前端版本锁定</td><td>S3 全部</td><td>用户确认目标 commit。未锁定则协议漂移会推翻整个 S3</td></tr>
+    <tr><td>G17</td><td>隐私合规法务口径</td><td>S5-T04</td><td>用户 / 法务。二次确认文案、数据留存策略</td></tr>
+    <tr><td>G18</td><td>房间鉴权与密码策略</td><td>S3-T06</td><td>需上游 <code>shared/protocol</code> + 用户安全评审意见</td></tr>
+  </tbody>
+</table>
+
+<h2>13. 执行约束与防错清单</h2>
+
+<h3>13.1 构建与装机（固定命令，别试别的）</h3>
+<pre><code><span class="cmt"># 构建：两个环境变量缺一不可</span>
+cd piik-harmony
+CODEBUDDY_SAFE_DELETE_ENABLED=0 \
+DEVECO_SDK_HOME=/data/service/hnp/hmos-clt.org/hmos-clt_1.0.0/sdk \
+  node /data/service/hnp/hmos-clt.org/hmos-clt_1.0.0/hvigor/bin/hvigorw.js \
+  assembleHap --mode module -p product=default
+
+<span class="cmt"># 装机：本机 hdc 恒 Empty，必须由用户在真实终端执行</span>
+<span class="cmt"># 产物：piik-harmony/entry/build/default/outputs/default/entry-default-signed.hap</span></code></pre>
+<table class="dense">
+  <thead><tr><th style="width:230px">报错</th><th>真因（不是它字面说的那个）</th></tr></thead>
+  <tbody>
+    <tr><td><code>00303217 Invalid value of 'DEVECO_SDK_HOME'</code></td><td>变量为空。必须显式给 SDK 路径，不能依赖 shell 环境</td></tr>
+    <tr><td><code>00308018 Too many trash name conflicts</code></td><td><strong>不是签名问题</strong>。是安全删除 shim 把 hvigor 的临时文件删除转去回收站，同名条目过多。加 <code>CODEBUDDY_SAFE_DELETE_ENABLED=0</code></td></tr>
+    <tr><td><code>arkts-no-untyped-obj-literals</code></td><td><code>as Record&lt;string,Object&gt;</code> 也不行，必须声明 interface</td></tr>
+    <tr><td><code>abilityAccessCtrl has no exported member 'PermissionRequestResult'</code></td><td>它从 <code>@kit.AbilityKit</code> 直接导出，不在 <code>abilityAccessCtrl</code> 命名空间下</td></tr>
+  </tbody>
+</table>
+
+<h3>13.2 已踩过的坑（10 条，逐条对应到本计划的任务）</h3>
+<ol>
+  <li><strong>hvigor 不因 <code>resources/rawfile</code> 变更触发全量重建</strong>，二次 <code>assembleHap</code> 可能全部 UP-TO-DATE。改完页面必须<strong>解包 HAP grep 关键字符串</strong>，不能只看 BUILD SUCCESSFUL。→ S5-T03 脚本化。</li>
+  <li><strong>版本常量 4 处手工同步</strong>：<code>Index.ets</code> 的 <code>APP_VERSION</code>、写死的 <code>BUILD_TIME</code>、<code>napi_init.cpp</code> 的 <code>kVersion</code>、<code>app.json5</code> 的 versionName/versionCode。→ S5-T02 单一真源。</li>
+  <li><strong><code>WebMessageExt</code> 是接收端类型，不能当发送端</strong>。<code>new WebMessageExt()</code> 出来的实例没绑定底层对象，<code>getType()</code> 恒 0，<code>setString</code> 抛 <code>17100014</code>，随后 <code>napi_new_instance failed</code>，<strong>进程退出</strong>。发送只用 <code>postMessageEvent(WebMessage)</code>。</li>
+  <li><strong>NDK 注释写 “the application must allocate” 的参数绝不能传 <code>nullptr</code></strong>，哪怕签名是二级指针。<code>AcquireAudioBuffer</code> 就是这么崩的。</li>
+  <li><code>createWebMessagePorts(false)</code> 是非扩展模式，<strong>不能与 <code>onMessageEventExt</code> / <code>postMessageEventExt</code> 混用</strong>，必须成对。</li>
+  <li><strong>采样 stride 12544 ≠ width×4 = 12480</strong>，每行 64 B padding；<code>VideoFrame({format:'RGBA'})</code> 不认自定义 stride，必须转紧凑 I420。</li>
+  <li>接收端 <code>&lt;video&gt;</code> 受自动播放策略约束：<code>muted</code> + <code>playsinline</code> + 显式 <code>play()</code>，三件套缺一不出画。</li>
+  <li><code>ontrack</code> 必须在<strong>创建 pc2 之后、SDP 交换之前</strong>注册。写在 <code>setRemoteDescription</code> 之后会因为 await 让出事件循环而<strong>永不触发</strong>（v1.0.2 全黑的真因）。</li>
+  <li><code>EngineStop</code> 必须<strong>先 <code>StopScreenCapture</code> 唤醒阻塞的 <code>Acquire</code>，再 join</strong>，否则 ANR。</li>
+  <li>同 <code>bundleName</code> 的两个工程<strong>互相覆盖安装</strong>。每轮验证前先确认 <code>bm dump</code> 只有一条记录、版本号对得上，否则拿到的是上一个包的结果。</li>
+</ol>
+
+<h3>13.3 每轮装机取证清单（一次装机验多项，省的是最贵的资源）</h3>
+<table class="dense">
+  <thead><tr><th style="width:150px">取证项</th><th>来源</th></tr></thead>
+  <tbody>
+    <tr><td>版本号 + 构建时间</td><td>首屏显示，肉眼比对 HAP 文件名，防「装错包」</td></tr>
+    <tr><td>环境行 <code>env</code></td><td><code>generator= / port= / bridge= / h264=</code> 四项</td></tr>
+    <tr><td>采集计数</td><td><code>frames= / fails= / convAvg= / pullAvg= / stride=</code></td></tr>
+    <tr><td>发送指标</td><td><code>outbound-rtp</code> 的 <code>frameWidth/frameHeight/framesPerSecond/bytesSent</code></td></tr>
+    <tr><td>接收指标</td><td><code>inbound-rtp</code> 的 <code>framesDecoded/framesReceived/freezeCount</code> + 截图</td></tr>
+    <tr><td>音频状态</td><td><code>pcm= / written= / ovf= / backlog=</code></td></tr>
+    <tr><td>trace 落盘</td><td><code>piik-trace.log</code> 一键导出（崩溃时最后一行就是崩点）</td></tr>
+    <tr><td><code>hiAppEvent</code> 故障摘要</td><td>下次启动时回传的 APP_CRASH / APP_FREEZE</td></tr>
+  </tbody>
+</table>
+
+<h2>14. 附录</h2>
+
+<h3>14.1 证据索引（关键行号）</h3>
+<dl class="kv">
+  <dt>采集入口</dt><dd>upstream/src/client/media/quality.ts:251-253 captureDisplay()</dd>
+  <dt>信令 URL 推导</dt><dd>upstream/src/client/lib/signaling.ts:77-81 signalUrl()</dd>
+  <dt>轨道克隆分支</dt><dd>upstream/src/client/media/sender-video-track.ts:30 / :53 / :74-81 / :92-93</dd>
+  <dt>引擎上限</dt><dd>upstream/src/client/media/quality.ts:40-46</dd>
+  <dt>画质预设</dt><dd>upstream/src/client/media/quality.ts:85-116</dd>
+  <dt>编码偏好</dt><dd>upstream/src/client/webrtc/video-codec.ts:45-55</dd>
+  <dt>原生引擎</dt><dd>piik-harmony/entry/src/main/cpp/piik_engine.cpp（960 行）</dd>
+  <dt>NAPI 导出</dt><dd>piik-harmony/entry/src/main/cpp/napi_init.cpp（12 个导出）</dd>
+  <dt>会话自检页</dt><dd>piik-harmony/entry/src/main/resources/rawfile/session.html（874 行）</dd>
+  <dt>探针输出</dt><dd>/storage/Users/currentUser/WorkBuddy/piik/capability.json</dd>
+  <dt>实测流水</dt><dd>.workbuddy/memory/2026-11-14.md（849 行，24 节）</dd>
+</dl>
+
+<h3>14.2 版本矩阵</h3>
+<table class="dense">
+  <thead><tr><th style="width:260px">产物</th><th style="width:110px">字节</th><th style="width:150px">状态</th><th>要点</th></tr></thead>
+  <tbody>
+    <tr><td><code>piik-probe</code> v0.8.0</td><td>1,794,004</td><td><span class="pill p-ok">已装机验证</span></td><td>PixelMap 预览出画；R/B 互换</td></tr>
+    <tr><td><code>piik-probe</code> v0.9.0</td><td>1,797,120</td><td><span class="pill p-mid">未验证</span></td><td>修 <code>srcPixelFormat</code>（默认 BGRA→RGBA）</td></tr>
+    <tr><td><code>piik-harmony</code> v1.0.2</td><td>1,743,565</td><td><span class="pill p-ok">已装机验证</span></td><td>端口桥通、编码在跑、回环全黑</td></tr>
+    <tr><td><code>piik-harmony</code> v1.0.3</td><td>1,751,255</td><td><span class="pill p-mid">未验证</span></td><td>ontrack 前置、音频环 2s、尺寸自适应</td></tr>
+    <tr><td>累计构建</td><td>32 成 / 11 败</td><td>15 个 HAP</td><td>第三方 HAR/HSP 依赖 0 个</td></tr>
+  </tbody>
+</table>
+
+<h3>14.3 术语</h3>
+<table class="dense">
+  <thead><tr><th style="width:170px">术语</th><th>含义</th></tr></thead>
+  <tbody>
+    <tr><td>拓扑 A / B / C</td><td>A = <code>rawfile</code> 托管 piik 产物 + 4 个 shim 钩子；B = 同源 HTTPS 反代（首选）；C = 直连 <code>http://LAN-IP</code>（仅对照实验）</td></tr>
+    <tr><td>shim</td><td>注入到 piik 页面、接管 <code>getDisplayMedia</code> / <code>mediaDevices</code> / 网络基址的脚本层</td></tr>
+    <tr><td>generator 轨</td><td><code>MediaStreamTrackGenerator</code> 产出的 track，可被 <code>writable</code> 写入 <code>VideoFrame</code></td></tr>
+    <tr><td>补帧</td><td>静止画面下重复末帧以维持名义 30 fps，只复制 I420 缓冲</td></tr>
+    <tr><td>glass-to-glass</td><td>从平板上显示到观众端显示的总延迟，用视频时间码测量</td></tr>
+    <tr><td>L0 / L1 / L2</td><td>验收三层：本机逻辑 / 单端指标 / 端到端</td></tr>
+  </tbody>
+</table>
+
+<footer>
+  <p><strong>依据：</strong>上游 <code>upstream/</code>（18 文件 / 4,678 行）、<code>piik-harmony</code> v1.0.3、<code>piik-probe</code> v0.9.0、<code>capability.json</code>、<code>.workbuddy/memory/2026-11-14.md</code>，以及三份前序文档 <code>piik-harmonyos-adaptation.html</code> / <code>piik-p0-verdict.html</code> / <code>piik-port-plan-v1.html</code>。本文取代 <code>piik-port-plan-v1.html</code> 的排期与门槛部分。</p>
+  <p><strong>未核实项（写死在正文对应位置）：</strong><code>onSslErrorEventReceive</code> 在 API 26 的放行语义；<code>MediaStreamTrackGenerator</code> 的长期支持；<code>OH_CAPTURE_HOME_SCREEN</code> 是否只覆盖主屏；<code>javaScriptOnDocumentStart</code> 在 API 26 的注入时机。以上四项<strong>需查官方文档并实测</strong>，本计划按「待验证」排期，不按「已成立」设计。</p>
+  <p>估算口径：人日含用户手动介入；日历按单执行者折算，不含节假日。2026-11-14 编制。</p>
+</footer>
+
+</div>
+</body>
+</html>

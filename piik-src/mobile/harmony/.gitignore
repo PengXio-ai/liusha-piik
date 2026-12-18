@@ -1,0 +1,14 @@
+# Build output
+build/
+.hvigor/
+.cxx/
+oh_modules/
+oh-package-lock.json5
+local.properties
+
+# Produced by scripts/build-harmony.mjs from mobile/harmonycore
+entry/libs/
+
+# IDE state
+.idea/
+*.iml

@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piik 鸿蒙端 · v1.2.0 本机服务与分享页</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --ink:#1a2230; --ink2:#4a5668; --ink3:#7b8798;
+    --line:#e3e7ee; --brand:#1f5fd0; --ok:#12805c; --warn:#a86a00; --bad:#c0392b;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.75 -apple-system,"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1020px;margin:0 auto;padding:40px 28px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--ink3);font-size:13.5px;margin-bottom:26px}
+  h2{font-size:18px;margin:38px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+  h3{font-size:14.5px;margin:22px 0 8px;color:var(--ink2)}
+  p{margin:10px 0}
+  code,.mono{font-family:var(--mono);font-size:12.5px;background:#eef2f7;border-radius:4px;padding:1px 5px}
+  pre{background:#0f1720;color:#d7e2ef;border-radius:10px;padding:14px 16px;overflow:auto;
+    font-family:var(--mono);font-size:12px;line-height:1.65}
+  pre .c{color:#7d8fa6}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px;background:var(--card)}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f0f3f8;font-weight:600;font-size:13px}
+  td.n{font-family:var(--mono);font-size:12px;white-space:nowrap}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  .kpi{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+  .kpi div{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:12px 14px}
+  .kpi b{display:block;font-size:19px;font-family:var(--mono);letter-spacing:-.02em}
+  .kpi span{font-size:12px;color:var(--ink3)}
+  .ok{color:var(--ok);font-weight:600}
+  .warn{color:var(--warn);font-weight:600}
+  .bad{color:var(--bad);font-weight:600}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:20px;border:1px solid var(--line);
+    background:#f4f6fa;color:var(--ink2);font-family:var(--mono)}
+  .tag.done{background:#e8f6ef;border-color:#bfe6d4;color:var(--ok)}
+  .tag.todo{background:#fdf3e3;border-color:#f0dcb8;color:var(--warn)}
+  .tag.block{background:#fdeceb;border-color:#f3c9c5;color:var(--bad)}
+  ul{margin:8px 0 8px 20px;padding:0}
+  li{margin:5px 0}
+  .foot{margin-top:44px;color:var(--ink3);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
+  .flow{background:#0f1720;color:#d7e2ef;border-radius:10px;padding:16px 18px;font-family:var(--mono);
+    font-size:12px;line-height:1.9;white-space:pre}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Piik 鸿蒙端 · v1.2.0 本机服务与分享页</h1>
+<div class="sub">
+  对齐目标：Windows 端「启动即可在浏览器里用」· 工程 <code>piik-harmony</code> v1.2.0 ·
+  出包 2026-11-14 20:50 · 设备目标 MatePad Edge / HarmonyOS 7.0.0.111 / API 26
+</div>
+
+<div class="kpi">
+  <div><b>1.86 MB</b><span>HAP（19 条目，含 6 个 rawfile）</span></div>
+  <div><b>8 / 8</b><span>一键验证步骤全绿</span></div>
+  <div><b>14 / 14</b><span>缩放与颜色单测</span></div>
+  <div><b>13 / 13</b><span>WS 协议层单测</span></div>
+</div>
+
+<h2>1. 结论先行</h2>
+<p>
+  你说的那条差异是本轮唯一的主线：<b>Windows 端是 App 自己起服务、浏览器打开就能用，而 v1.1 的鸿蒙端
+  是个「壳」，必须先在别处跑一个 piik-server</b>。v1.2 把这个形态改过来了 ——
+  App 启动即在 <code>:8787</code> 起 HTTP + WebSocket 服务，页面由 App 自己托管，
+  局域网内任意浏览器打开 <code>http://&lt;本机IP&gt;:8787/</code> 就是控制台，
+  <code>/view</code> 是给别人的观看页。App 界面里的 WebView 加载的也是同一页，不存在「两套 UI」。
+</p>
+<p>
+  但有一件事必须说清楚，否则后面一定误判：<b>「形态一致」不等于「能和上游 piik-server 互通」</b>。
+  鸿蒙端没有 Go/pion 那层 SFU，ArkTS 也没有 <code>RTCPeerConnection</code>，
+  所以媒体通道换成了 <b>JPEG 帧 + PCM 音频，各自走一条 WebSocket</b>。
+  这一点在下面的「三个冲突」和「功能对照」里逐条列明。
+</p>
+
+<h2>2. 三个冲突与处置（先说问题，再说代码）</h2>
+
+<h3>冲突 1：上游快照里没有前端产物，端内没有「原版页面」可托管</h3>
+<p>
+  Windows 端能把浏览器当 UI，是因为 Go 侧用 <code>//go:embed internal/server/webassets/dist</code>
+  把 React 打包产物塞进了二进制。本地 <code>upstream/</code> 快照只有 18 个 TS 文件，
+  没有 <code>webassets/dist</code>，也没有 <code>shared/protocol</code> 那 21 个模块，而沙箱里跑不了 vite。
+</p>
+<p>
+  <b>处置</b>：自建分享页（<code>rawfile/share/index.html</code> + <code>view.html</code>，共 21.9 KB），
+  源码在本仓、由 App 自己的服务托管。它不复刻 piik 原版 UI，只做这个形态真正需要的四件事：
+  看状态、开/停共享、切画质与音频、看/听画面。代价是 UI 不如原版丰富；好处是每一行都在本仓可维护。
+</p>
+
+<h3>冲突 2：端内没有 SFU，也没有 RTCPeerConnection</h3>
+<p>
+  上游的发送端在 Go/pion，浏览器只负责采集与信令。鸿蒙端反过来：采集在原生
+  （<code>OH_AVScreenCapture</code> 原始流），而 ArkTS 没有 WebRTC API。
+  要让「任意浏览器打开就能看」，最省依赖的通道是浏览器天生就支持的两种东西：
+  <code>createImageBitmap</code> 与 WebAudio。
+</p>
+<div class="flow">原生采集 RGBA ──缩放──▶ I420（30fps，已测 convAvg 10~30ms）
+                    │
+                    ├──▶ I420→RGBA ──▶ OH_ImagePackerNative(JPEG q70) ──▶ /capture (WS 二进制，12fps)
+                    │
+                    └──▶ PCM s16le 48k 立体声 ──▶ /audio (WS 二进制，60ms 一拍)
+
+浏览器观看页：createImageBitmap → canvas.drawImage ；Int16Array → AudioBuffer(2ch/48k) → 定时排播</div>
+<p>
+  <b>取舍</b>：带宽比 H.264 高一个数量级（1560×1040/q70 约 1.5~4 Mbps），换来的是
+  「零编解码协商、零 STUN/TURN、只要浏览器能开网页就能看」。
+  默认 12fps 而不是 30fps，就是因为 JPEG 编码在 UI 线程上（见 §6 风险 1）。
+</p>
+
+<h3>冲突 3：信令协议不能猜</h3>
+<p>
+  上游 <code>/signal</code> 是 <code>protocol: 10</code> 的私有 JSON + zod 校验协议，
+  定义在缺失的 <code>shared/protocol</code> 里。照着自己编字段去「兼容」，等于造假。
+</p>
+<p>
+  <b>处置</b>：本机服务的 <code>/signal</code> 用<b>我们自己定义、两端都由本仓代码实现</b>的极简协议，
+  只有三条消息：<code>hello</code>（连接即发，带 id/viewers/urls）、<code>ping→pong</code>、
+  <code>state</code>（状态变化推送）。不认识的消息一律记日志并忽略，绝不猜。
+  <b>因此本机服务与上游 piik-server 不可互换</b>；要对接上游，仍走「远程服务器」模式
+  （注入壳 + ArkWeb 内直接当客户端），那条路径 v1.1 已经打通并保留着。
+</p>
+
+<h2>3. 实现清单</h2>
+
+<h3>新增 · ArkTS 服务端（<code>entry/src/main/ets/server/</code>）</h3>
+<table>
+  <tr><th style="width:180px">文件</th><th style="width:70px">行数</th><th>解决什么</th></tr>
+  <tr>
+    <td class="n">PiikWs.ets</td><td class="n">约 340</td>
+    <td>RFC 6455 服务端侧：握手 accept key、帧解码（含掩码/分片/CLOSE/PING）、帧编码（7/16/64 位长度）。
+      含一份纯 JS 的 SHA-1 兜底 —— 编译期明确告警 <code>createMd</code>「not supported on all devices」，
+      而握手算不出 accept 等于所有观看端都连不上，这个失败模式太重，不能只靠系统能力。</td>
+  </tr>
+  <tr>
+    <td class="n">PiikHttp.ets</td><td class="n">约 230</td>
+    <td>HTTP/1.1 解析（请求行/头/定长体，32KB 头上限）与响应构造。
+      刻意不做 keep-alive：每个响应带 <code>Connection: close</code> 后关连接，
+      省掉「一个 TCP 串多请求」的切分逻辑，代价只是多握一次手（局域网 &lt;1ms）。</td>
+  </tr>
+  <tr>
+    <td class="n">PiikServer.ets</td><td class="n">约 620</td>
+    <td>TCPSocketServer 接入、连接状态机、路由表、广播与背压。
+      监听三级降级：<code>0.0.0.0</code> → 本机网卡 IP → <code>127.0.0.1</code>；
+      端口 <code>8787</code> 被占顺延 3 个再退随机分配，并从 <code>getLocalAddress</code> 读回真实端口。</td>
+  </tr>
+  <tr>
+    <td class="n">PiikStream.ets</td><td class="n">约 190</td>
+    <td>帧泵：12fps 拉 <code>native.jpeg()</code>、60ms 拉一次 PCM 并剥掉 8 字节帧头。
+      没有订阅者时直接不编码（JPEG 是这条链最贵的一步）。</td>
+  </tr>
+  <tr>
+    <td class="n">PiikSelfTest.ets</td><td class="n">约 300</td>
+    <td>端内自检：用 TCP 客户端打自己的服务，走 HTTP、WS 握手（对 RFC 官方样例 key 校验 accept）、
+      掩码 ping/pong 三段。hdc 常年连不上，这是真机上唯一能定位「服务/握手/帧」哪段坏的入口。</td>
+  </tr>
+</table>
+
+<h3>新增 · 分享页（<code>rawfile/share/</code>）</h3>
+<table>
+  <tr><th style="width:180px">文件</th><th style="width:70px">大小</th><th>内容</th></tr>
+  <tr><td class="n">index.html</td><td class="n">14.5 KB</td>
+    <td>控制台：分享地址（可复制/交给系统浏览器打开）、开始/停止、画质三档、音频四档、
+      局域网控制开关、本机预览（与观看页同一套 JPEG 渲染）、六个运行指标、日志。</td></tr>
+  <tr><td class="n">view.html</td><td class="n">7.5 KB</td>
+    <td>观看页：全屏 canvas 渲染 JPEG、WebAudio 按 48k 立体声排播、自动重连、
+      无信号自动回「等待画面」、HUD 显示 fps/kbps/分辨率。</td></tr>
+</table>
+
+<h3>改动</h3>
+<table>
+  <tr><th style="width:230px">文件</th><th>改了什么</th></tr>
+  <tr><td class="n">cpp/piik_scaler.{h,cpp}</td>
+    <td>新增 <code>I420ToRgba</code>：BT.601 有限范围逆变换，定点化 ×256（298/409/100/208/516），
+      与已有的 <code>RgbaToI420Scaled</code> 严格互逆。</td></tr>
+  <tr><td class="n">cpp/piik_engine.{h,cpp}</td>
+    <td>新增 <code>EngineVideoJpeg</code>：复用已缩放的 I420 → RGBA → PixelMap → JPEG，
+      packer/options/PixelMap 初始化参数按需重建（首帧 40ms，稳态只剩编码）；
+      <code>EngineInfo</code> 追加 <code>jpeg=帧数/平均耗时/平均字节/失败数</code>。</td></tr>
+  <tr><td class="n">cpp/napi_init.cpp</td>
+    <td>导出 <code>jpeg(sinceSeq, quality)</code>；版本 1.1.0 → 1.2.0。</td></tr>
+  <tr><td class="n">cpp/CMakeLists.txt</td>
+    <td>链接 <code>libimage_packer.so</code> / <code>libpixelmap.so</code>。
+      <b>坑</b>：符号不在 <code>*_ndk.z.so</code> 里（那里只有 mdk 那套），链错就是一片 undefined symbol。</td></tr>
+  <tr><td class="n">pages/Index.ets</td>
+    <td>启动即起服务；界面 WebView 加载 <code>http://127.0.0.1:&lt;port&gt;/</code>；
+      地址条支持复制/交给浏览器打开；加「局域网控制」开关与自检入口；保留远程服务器模式。
+      <b>坑</b>：ArkTS 禁止 struct 实现接口，且挂上 <code>implements</code> 后 <code>this</code> 会被当成接口类型，
+      连 <code>getUIContext()</code> 都解析不到 —— 改用 <code>PiikControlImpl</code> 薄壳委托。</td></tr>
+  <tr><td class="n">module.json5 / AppScope</td>
+    <td>补 <code>ohos.permission.GET_NETWORK_INFO</code>（读局域网 IP 需要，编译期告警点名的）；
+      versionCode 1002000 / versionName 1.2.0。</td></tr>
+</table>
+
+<h2>4. 安全边界：谁能开你的共享</h2>
+<ul>
+  <li><b>本机回环来的请求永远放行</b>：App 自己的 WebView 就是 <code>127.0.0.1</code>，否则「在 App 里点开始共享」会被自己拦掉。</li>
+  <li><b>局域网来的控制默认拒绝</b>：屏幕采集是敏感操作，不能让同网段的人凭一个网页链接就打开。
+    要开放须在设备上手动点「局域网控制:开」（默认关）。</li>
+  <li><b>首次共享必须在本机点一次「同意并共享」</b>：录屏授权不能由浏览器代为用户同意。
+    浏览器触发 start 时返回明确文案，同时把确认弹窗推到设备屏幕上。</li>
+  <li>页面响应一律 <code>Cache-Control: no-store</code> + <code>X-Content-Type-Options: nosniff</code>；
+    头部超过 32KB、WS 单帧超过 4MB、连接数超过 32 一律拒绝。</li>
+</ul>
+
+<h2>5. 验证证据（都在本机跑的，可复现）</h2>
+<p>一条命令：<code>sh tools/verify.sh</code>，8 步全绿。</p>
+<pre><span class="c">== 1/8 JS 语法 ==</span>            PASS piik-net.js / piik-runtime.js / piik-shim.js
+<span class="c">== 2/8 分享页内联脚本 + 路由一致性 ==</span>  21 项全通过（vm 编译两个页面脚本；页面用到的
+                                     /api/* 与 /capture /audio /signal 都必须能在 PiikServer 找到实现）
+<span class="c">== 3/8 WS 协议层 ==</span>        13 项全通过
+<span class="c">== 4/8 基址改写（L0-1）==</span>   19 / 19
+<span class="c">== 5/8 缩放 + 颜色 ==</span>      14 / 14
+<span class="c">== 6/8 构建 HAP ==</span>         Build completed successfully
+<span class="c">== 7/8 版本单一真源 ==</span>     Index.ets 1.2.0 = napi kVersion 1.2.0 = app.json5 1.2.0 = HAP 1.2.0
+<span class="c">== 8/8 rawfile 重建 ==</span>     6 个文件逐字节相等（含 share/ 子目录）
+=== 全部通过 ===</pre>
+
+<h3>5.1 WS 协议层单测为什么值得做</h3>
+<p>
+  这两块都是「编译过 ≠ 算得对」，而且失败后果都是「所有观看端连不上/一开 1080p 就黑」。
+  做法不是抄一份平行实现去测，而是用哨兵注释把 <code>PiikWs.ets</code> 里的函数<b>原样抠出来</b>，
+  去掉类型标注后在 Node 里执行，拿 Node 内置 <code>crypto</code> 和手写字节布局做参照：
+</p>
+<pre><span class="c">PASS</span> SHA1 长度 0..130 全通过（padding 临界点）   131/131
+<span class="c">PASS</span> RFC 6455 官方 accept 样例                  s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+<span class="c">PASS</span> 组帧：126B（切到 16 位长度）               len=126 head=82/126 total=130
+<span class="c">PASS</span> 组帧：200KB（JPEG 实际量级）               len=204800 head=82/127 total=204810
+<span class="c">PASS</span> 组帧：65536B（切到 64 位长度）             len=65536 head=82/127 total=65546</pre>
+
+<h3>5.2 颜色往返单测抓到的一次「假 bug」</h3>
+<p>
+  第一版我写的是「RGBA → I420 → RGBA 往返，要求 maxdiff ≤ 6」，结果 64×48 上 <span class="bad">maxdiff=128</span>。
+  排查后不是系数错，而是测试判据错：<b>4:2:0 本身有损</b> —— 一个 2×2 块只留一份色度，
+  白边框紧贴渐变时块内强色边无论如何都回不去。同色块实测往返是 <code>200,101,50</code>（误差 1）。
+</p>
+<p>
+  于是拆成两条判据：定点实现与 double 参考公式逐像素比（<b>maxdiff=1</b>，判定点化精度），
+  平滑内容做往返（<b>maxdiff=2</b>，判整体不偏色/不位移）。这条经验写进了测试注释，免得下轮再踩。
+</p>
+
+<h2>6. 功能对照：Windows 端 vs 鸿蒙端 v1.2</h2>
+<table>
+  <tr><th style="width:220px">能力</th><th style="width:150px">Windows 端</th><th style="width:150px">鸿蒙 v1.2</th><th>说明</th></tr>
+  <tr><td>启动即起服务</td><td class="ok">8787</td><td class="ok">8787（占用顺延）</td><td>同一套端口约定</td></tr>
+  <tr><td>浏览器打开即用</td><td class="ok">是</td><td class="ok">是</td><td>App 内 WebView 也指向同一页</td></tr>
+  <tr><td>分享页 / 观看页</td><td class="ok">是</td><td class="ok">是（自建）</td><td>不复刻原版 React UI，见冲突 1</td></tr>
+  <tr><td>屏幕采集</td><td class="ok">浏览器 getDisplayMedia</td><td class="ok">OH_AVScreenCapture 原生</td><td>鸿蒙端不依赖浏览器的采屏权限</td></tr>
+  <tr><td>音频</td><td class="ok">WebRTC 音轨</td><td class="ok">PCM 48k 立体声 → WebAudio</td><td>系统内录 / 麦克风 / 混音三档均可用</td></tr>
+  <tr><td>媒体编码</td><td class="ok">H.264/VP8（WebRTC）</td><td class="warn">JPEG 逐帧</td><td>带宽高一个数量级，换零协商依赖</td></tr>
+  <tr><td>多人观看</td><td class="ok">SFU 转发</td><td class="warn">一对一广播</td><td>每个观看端一条 WS，上限 32 连接</td></tr>
+  <tr><td>与上游 piik-server 互通</td><td class="ok">本身就是服务端</td><td class="warn">不互通</td><td>本机服务是自有协议；互通走「远程服务器」模式</td></tr>
+  <tr><td>画质档热切换</td><td class="ok">是</td><td class="ok">是</td><td>原生侧换输出尺寸，不重启采集</td></tr>
+  <tr><td>端内自检</td><td>—</td><td class="ok">有</td><td>HTTP / 握手 / 掩码 ping 三段</td></tr>
+</table>
+
+<h2>7. 已知限制与风险（真机验证前的诚实清单）</h2>
+<table>
+  <tr><th style="width:40px">#</th><th style="width:230px">项</th><th>说明与缓解</th></tr>
+  <tr><td class="n">1</td><td>JPEG 编码在 UI 线程</td>
+    <td>12fps 下 1080p 约 20ms/帧，可能带来界面轻微卡顿。已在 <code>EngineInfo</code> 里暴露
+      <code>jpeg=帧数/平均耗时/平均字节</code>，真机上一眼能看到真实成本；必要时降到 8fps 或换 TaskPool（需改造引擎为 Sendable）。</td></tr>
+  <tr><td class="n">2</td><td>带宽</td>
+    <td>1560×1040/q70@12fps 估 1.5~4 Mbps。局域网够用，公网/移动网络不可用 —— 这是选 JPEG 的代价，不是 bug。</td></tr>
+  <tr><td class="n">3</td><td>单发送端</td>
+    <td>没有 SFU：App 自身是唯一发送源，观看端只有「看」。要多人各自共享，需要迁到 WebRTC + 信令（见 §8）。</td></tr>
+  <tr><td class="n">4</td><td><code>listen('0.0.0.0')</code> 未在真机验证</td>
+    <td>已做三级降级：<code>0.0.0.0</code> → 本机网卡 IP → <code>127.0.0.1</code>。
+      退到回环时 App 界面照常工作，只是局域网分享不可用，UI 不会显示连不上的地址。</td></tr>
+  <tr><td class="n">5</td><td>装机与真机联调未做</td>
+    <td><code>hdc list targets</code> 恒为 <code>[Empty]</code>、<code>tconn</code> 连不上（hdckey 为加密私钥），属环境限制。
+      交付里带 <code>dist/install.sh</code>，装好后先点「自检」再验画面。</td></tr>
+  <tr><td class="n">6</td><td>后台保活 / 长稳</td>
+    <td>v1.1 的 S4（后台 5min、30min 长稳）仍未跑。WS 服务在后台被冻结时，观看端会自动重连（页面已实现退避重连）。</td></tr>
+</table>
+
+<h2>8. 怎么用（三步）</h2>
+<pre><span class="c">1.</span> 安装并打开 App → 顶部出现「服务 :8787」与两个地址（回环 / 局域网）
+<span class="c">2.</span> 点「自检」→ 诊断面板应出现三行 PASS（HTTP / 握手 / 掩码 ping）
+<span class="c">3.</span> 点「开始共享」→ 手机上的预览出画面；
+   把 http://&lt;本机IP&gt;:8787/view 发给别人（或同页面点「观看页」复制链接）
+   别人用浏览器打开就能看；要出声点「开启声音」（浏览器要求一次用户手势）</pre>
+<p>
+  App 内 WebView 打开的 <code>http://127.0.0.1:8787/</code> 与别人看到的是<b>同一份页面</b>，
+  所以「手机上怎么操作、电脑上就怎么操作」，没有第二套逻辑要维护。
+</p>
+
+<h2>9. 下一步（按性价比排序）</h2>
+<ol>
+  <li><b>真机一轮收口</b>（0.5 人日）：装机 → 自检 + 共享 + 同网段浏览器观看 + 音频，一次取齐
+    <code>EngineInfo</code>、自检输出与 hilog。这是唯一还挡在「能不能用」前面的东西。</li>
+  <li><b>WebRTC 直连（S3）</b>：既然 <code>/signal</code> 已经在中继 JSON，把发送端放回 ArkWeb（v1.1 的注入壳
+    已经能在页面里拿到 MediaStreamTrack），由页面建 PeerConnection 给外部浏览器。
+    成功则带宽降一个数量级，且能复用上游信令语义；<b>风险</b>：ArkWeb 的 RTCPeerConnection 能否与外部浏览器
+    完成 DTLS/SRTP 握手，本地无法验证，必须先做最小实验。</li>
+  <li><b>编码下沉</b>：JPEG → 硬编 H.264（<code>OH_VideoEncoder</code>），配合 WebCodecs 或 MSE 播放，
+    同时解决 UI 线程占用与带宽两个问题。</li>
+  <li><b>后台保活与长稳</b>（沿用 v1.1 的 S4 判据）：后台 5min 不掉、30min 无累积泄漏。</li>
+</ol>
+
+<div class="foot">
+  工程：<code>piik-harmony</code> v1.2.0 · HAP 1,945,846 B / 19 条目 ·
+  <code>libentry.so</code> 103,544 B · 权限：INTERNET / GET_NETWORK_INFO / MICROPHONE / KEEP_BACKGROUND_RUNNING ·
+  一键验证：<code>sh tools/verify.sh</code>
+</div>
+
+</div>
+</body>
+</html>

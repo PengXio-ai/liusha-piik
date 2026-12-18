@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Piik 屏幕获取功能移植 · 参考要点与验证方法</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#171a1f; --ink-2:#4a5160; --ink-3:#7b8494;
+    --line:#e3e6eb; --accent:#0b6bcb; --ok:#0f8a5f; --warn:#b76a00; --bad:#c0392b;
+    --code-bg:#f2f4f7; --code-ink:#22303f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.68 -apple-system,"HarmonyOS Sans","PingFang SC","Microsoft YaHei",system-ui,sans-serif;}
+  .wrap{max-width:1020px;margin:0 auto;padding:40px 24px 72px;}
+  header{border-bottom:2px solid var(--ink);padding-bottom:20px;margin-bottom:8px;}
+  .kicker{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);font-weight:600;}
+  h1{font-size:30px;line-height:1.25;margin:10px 0 8px;letter-spacing:-.01em;}
+  .sub{color:var(--ink-2);font-size:14px;}
+  h2{font-size:19px;margin:40px 0 12px;padding-left:11px;border-left:4px solid var(--accent);}
+  h3{font-size:15.5px;margin:24px 0 8px;color:var(--ink);}
+  p{margin:10px 0;}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:13.5px;background:var(--panel);}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top;}
+  th{background:#eef1f5;font-weight:600;font-size:13px;}
+  td code,p code,li code{background:var(--code-bg);color:var(--code-ink);padding:1px 5px;border-radius:4px;
+    font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:12.5px;}
+  pre{background:#1d2733;color:#dbe4ee;padding:14px 16px;border-radius:8px;overflow-x:auto;
+    font-family:"JetBrains Mono",Menlo,Consolas,monospace;font-size:12.5px;line-height:1.62;}
+  pre b{color:#7ee0a8;font-weight:600;}
+  pre i{color:#8fa3b8;font-style:normal;}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:18px 0;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;}
+  .card .n{font-size:23px;font-weight:700;letter-spacing:-.02em;}
+  .card .l{font-size:12px;color:var(--ink-3);margin-top:2px;}
+  .ok{color:var(--ok);font-weight:600;}
+  .bad{color:var(--bad);font-weight:600;}
+  .warn{color:var(--warn);font-weight:600;}
+  .tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:20px;font-weight:600;
+    border:1px solid currentColor;}
+  ul,ol{margin:10px 0;padding-left:22px;}
+  li{margin:6px 0;}
+  .callout{background:#fff8e8;border:1px solid #f0d9a8;border-left:4px solid var(--warn);
+    border-radius:6px;padding:12px 16px;margin:16px 0;font-size:13.5px;}
+  .callout.good{background:#eef8f2;border-color:#bfe3cf;border-left-color:var(--ok);}
+  .callout.bad{background:#fdf0ee;border-color:#f0c8c2;border-left-color:var(--bad);}
+  .num{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;
+    border-radius:50%;background:var(--accent);color:#fff;font-size:12px;font-weight:700;
+    margin-right:8px;flex:0 0 22px;}
+  .step{margin:22px 0;padding-bottom:2px;}
+  .step h3{display:flex;align-items:center;margin-bottom:6px;}
+  footer{margin-top:52px;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-3);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="kicker">Port Note · 2.6.13</div>
+  <h1>屏幕获取功能移植：从探针原始流到本地回显</h1>
+  <div class="sub">参考 <code>piik-probe</code> 的 <code>OH_ORIGINAL_STREAM</code> 实现，在 <code>piik-harmony-app</code> 落地屏幕采集与本地预览</div>
+</header>
+
+<h2>一、为什么需要这条新路径</h2>
+
+<p>App 已有的 <code>screen_capture.cpp</code> 走 <code>OH_ENCODED_STREAM</code> + H.264，服务远程共享。它有一个结构性问题：<strong>采集是否真的拿到了像素，在设备上无法验证</strong>。</p>
+
+<p>码流离开设备，画面只在对端可见。于是三种完全不同的故障在本地看起来一模一样——都是别人屏幕上的一个黑色矩形：</p>
+
+<table>
+  <tr><th style="width:42%">真实原因</th><th>本地表现</th></tr>
+  <tr><td>平台没采到像素</td><td>远端黑屏</td></tr>
+  <tr><td>编码器没出流</td><td>远端黑屏</td></tr>
+  <tr><td>对端解不了</td><td>远端黑屏</td></tr>
+</table>
+
+<p>探针的原始流路径把像素留在本地，正好补上这一环。两条路径<strong>互补而非替代</strong>：</p>
+
+<table>
+  <tr><th></th><th>已有 <code>screen_capture.cpp</code></th><th>新增 <code>screen_preview.cpp</code></th></tr>
+  <tr><td>数据类型</td><td><code>OH_ENCODED_STREAM</code></td><td><code>OH_ORIGINAL_STREAM</code></td></tr>
+  <tr><td>视频源</td><td><code>OH_VIDEO_SOURCE_SURFACE_ES</code></td><td><code>OH_VIDEO_SOURCE_SURFACE_RGBA</code></td></tr>
+  <tr><td>输出</td><td>H.264 访问单元 → Go → WebRTC</td><td>RGBA 原始帧 → PixelMap</td></tr>
+  <tr><td>用途</td><td>远程共享</td><td>本地回显验证</td></tr>
+</table>
+
+<h2>二、参考实现的六个关键要点</h2>
+
+<p>全部提炼自 <code>piik-probe/entry/src/main/cpp/piik_capture.cpp</code>（719 行），已逐条落地。</p>
+
+<div class="step">
+<h3><span class="num">1</span>videoSource 必须是 SURFACE_RGBA</h3>
+<p>探针注释记录了精确错误码：传 <code>OH_VIDEO_SOURCE_SURFACE_YUV</code>（枚举值 0）时，<code>OH_AVScreenCapture_Init</code> 返回 <code>rc=2</code>，即 <code>AV_SCREEN_CAPTURE_ERR_INVALID_VAL</code>。这是 Init 阶段的静默拒绝，不给原因，只给一个数字。</p>
+<pre>config.videoInfo.videoCapInfo.videoSource = <b>OH_VIDEO_SOURCE_SURFACE_RGBA</b>;</pre>
+</div>
+
+<div class="step">
+<h3><span class="num">2</span>取像素的唯一路径是 MapPlanes</h3>
+<p>ArkTS 侧的 <code>AVScreenCaptureRecorder</code> 只能把画面写成 MP4 文件，拿不到帧。要拿内存里的原始像素，只有一条链路：</p>
+<pre>OH_AVScreenCapture_AcquireVideoBuffer
+  → OH_NativeBuffer
+  → <b>OH_NativeBuffer_MapPlanes</b>      <i>// 拿到 CPU 可读地址</i>
+  → memcpy
+  → OH_NativeBuffer_Unmap + OH_AVScreenCapture_ReleaseVideoBuffer</pre>
+<p>两者必须成对：漏掉 Unmap 会泄漏映射，漏掉 ReleaseVideoBuffer 会让采集队列得不到归还的缓冲而<strong>停止供帧</strong>。</p>
+</div>
+
+<div class="step">
+<h3><span class="num">3</span>planeCount 是判定像素格式的唯一可靠依据</h3>
+<p><code>OH_NativeBuffer_Config.format</code> 的字段序跨版本变动过，但平面数是直接证据：</p>
+<ul>
+  <li><code>planeCount == 1</code> → packed RGBA</li>
+  <li><code>planeCount &gt;= 2</code> → YUV420SP（NV12）</li>
+</ul>
+<p>探针只处理了单平面，多平面分支仅打印一行 <code>multi-plane =&gt; YUV420SP</code> 就跳过。新模块补齐了 <code>Nv12ToRgba()</code>：把 NV12 当 RGBA 读会得到「灰底 + 竖彩条」，这个画面看起来像转换 bug，实际是布局判断错了，会把排查引向完全错误的方向。</p>
+</div>
+
+<div class="step">
+<h3><span class="num">4</span>stride padding 必须逐行剥离</h3>
+<p>探针实测：3120 宽的画面 <code>stride=12544</code>，而 <code>width*4=12480</code>，每行多 64 字节（对齐到 64 字节边界）。后果分两种：</p>
+<ul>
+  <li>整块 memcpy 后当紧凑布局 → 每行右偏 64 字节，画面<strong>逐行斜切</strong></li>
+  <li>只拷 <code>width*4*height</code> → 丢 102,400 字节，<strong>截断</strong></li>
+</ul>
+<p><code>FrameByteSize()</code> 用 <code>stride * height</code> 算真实长度，拷贝时按 <code>stride != width*4</code> 判断是否逐行剥 padding。</p>
+</div>
+
+<div class="step">
+<h3><span class="num">5</span>显存映射是 non-cached，先整帧进缓存再转换</h3>
+<p>探针实测：直接对映射区做逐像素 4 字节散读，吞吐约 3GB/s，一帧 3120×1600 的 RGBA→I420 耗时 <strong>8691μs</strong>。先整帧 memcpy 到普通内存（顺序读写、缓存友好），再在缓存里转换，可压到 <strong>3000μs 内</strong>。</p>
+<pre><i>// 顺序：整帧拷贝 → 剥 padding → 转换/降采样</i></pre>
+</div>
+
+<div class="step">
+<h3><span class="num">6</span>采集与转换必须在独立线程</h3>
+<p>ArkWeb 的 <code>onInterceptRequest</code> 是 UI 线程上的同步回调。在那里做 26MB 的帧转换必然卡 UI，表现为「页面突然卡死」而不是「采集慢」。<code>PreviewLoop</code> 全程跑在 <code>std::thread</code> 上，只把结果写进受锁保护的共享缓冲，UI 线程仅做一次 memcpy 取走。</p>
+</div>
+
+<div class="callout">
+<strong>附：探针踩过的 PixelMap 陷阱。</strong> <code>image.InitializationOptions.srcPixelFormat</code> 的<strong>文档默认值是 <code>BGRA_8888</code></strong>，而采集缓冲是 <code>RGBA_8888</code>。不显式指定就会 R/B 互换——蓝按钮渲染成橙色、红按钮渲染成紫蓝。这个错误不报任何异常，画面结构完全正确，只是颜色全错，极易被误判为「转换矩阵写错了」。
+</div>
+
+<h2>三、当前项目对接的模块</h2>
+
+<h3>新增文件</h3>
+<table>
+  <tr><th style="width:38%">文件</th><th>职责</th></tr>
+  <tr><td><code>cpp/screen_preview.h</code></td><td>接口：<code>PreviewFrame</code>、Start/Stop/Copy/Stats/LastError/Running/VideoStreamsActive，加 4 个纯函数声明</td></tr>
+  <tr><td><code>cpp/screen_preview.cpp</code><br><span class="tag" style="color:#7b8494">570 行</span></td><td>采集会话、<code>Nv12ToRgba</code>、<code>DownsampleRgba</code>、<code>GrabFrame</code>、<code>PreviewLoop</code></td></tr>
+  <tr><td><code>cpp/preview_math.cpp</code></td><td>4 个纯函数的独立编译单元</td></tr>
+  <tr><td><code>src/test/preview_math_test.cpp</code></td><td>离线测试，60+ 断言</td></tr>
+</table>
+
+<div class="callout good">
+<strong>为什么把纯函数单独拆一个文件。</strong> <code>screen_preview.cpp</code> 引用了 <code>native_avscreen_capture.h</code>、<code>native_buffer.h</code>、<code>oh_display_manager.h</code>，这些头文件只存在于设备 SDK 里。与之同处一个编译单元的代码<strong>无法在构建机上编译，也就无法测试</strong>。而 stride 算错会斜切画面、矩阵算错会偏色，两者都不崩溃——恰恰是最需要脱离设备验证的部分。
+</div>
+
+<h3>修改文件</h3>
+<table>
+  <tr><th style="width:38%">文件</th><th>改动</th></tr>
+  <tr><td><code>screen_capture.h</code> / <code>.cpp</code></td><td>新增 <code>AnyVideoStreamActive()</code>，暴露「编码流是否正占着采集会话」</td></tr>
+  <tr><td><code>CMakeLists.txt</code></td><td>加 <code>screen_preview.cpp</code>、<code>preview_math.cpp</code>；链 <code>libnative_buffer.so</code></td></tr>
+  <tr><td><code>napi_init.cpp</code></td><td>新增 6 个导出：<code>previewStart</code>/<code>previewStop</code>/<code>previewFrame</code>/<code>previewStats</code>/<code>previewError</code>/<code>previewBlocked</code></td></tr>
+  <tr><td><code>types/libpiikhost/index.d.ts</code></td><td>同步 6 个声明 + <code>PiikPreviewFrame</code> 接口</td></tr>
+  <tr><td><code>PiikBridge.ets</code></td><td>6 个静态包装 + <code>PiikPreviewFrame</code> 接口</td></tr>
+  <tr><td><code>pages/Index.ets</code></td><td><code>PreviewPanel()</code> 面板、start/stop/tick/refresh 四个方法、状态条「预览」入口</td></tr>
+  <tr><td><code>AppScope/app.json5</code></td><td>2.6.12 → 2.6.13</td></tr>
+</table>
+
+<h3>必须处理的一个冲突</h3>
+<p><code>OH_AVScreenCapture</code> 在本平台上是<strong>进程内单会话</strong>。编码流 recorder 存活时，第二次 <code>Create + Init</code> 会被接受，但<strong>永远不产 buffer</strong>。</p>
+<p>这个失败模式极具误导性：页面显示「采集无输出」，实际原因是「已被占用」。处理方式是把返回值区分开：</p>
+<pre>if (VideoStreamsActive()) {
+    g_stage = <b>"blocked"</b>;
+    g_lastError = "sharing owns the screen capture session";
+    return <b>-2</b>;   <i>// 不是 -1</i>
+}</pre>
+<p>UI 据此显示「共享正在占用屏幕采集会话，需先停止共享」，而不是一句无信息量的「启动失败」。</p>
+
+<h2>四、如何验证</h2>
+
+<h3>第 1 层 · 离线测试（无需设备）</h3>
+<pre>cd /storage/Users/currentUser/WorkBuddy/piik
+<b>bash build-piik.sh</b></pre>
+<p>脚本第一步就编译并运行离线测试。覆盖内容：</p>
+<table>
+  <tr><th style="width:26%">函数</th><th>覆盖内容</th></tr>
+  <tr><td><code>EvenFloor</code></td><td>偶数原样、奇数下取整、&lt;2 钳到 2、负数、3120 实测值</td></tr>
+  <tr><td><code>DownsampleFactor</code></td><td>3120→780 得 4、2560→780 得 3、目标≥源返回 0、除零保护</td></tr>
+  <tr><td><code>FrameByteSize</code></td><td>stride 12544 真实值、紧凑布局、planeCount=0 回退、NV12 双平面、奇数高度多一行、退化维度返回 0</td></tr>
+  <tr><td><code>RgbaToI420</code></td><td>黑/白/红/绿/蓝五色 YUV 精确值、padded stride 不串行、6 种拒绝条件</td></tr>
+</table>
+
+<p>关键断言用的是<strong>独立期望值</strong>，不是「未崩溃」：</p>
+<pre>黑   Y=16  U=128 V=128    <i>// 有限范围下界，不是 0</i>
+白   Y=235 U=128 V=128    <i>// 有限范围上界，不是 255</i>
+红   Y=82  U=90  V=240
+蓝   Y=41  U=240 V=110    <i>// 镜像红，专抓 R/B 互换</i>
+绿   Y=144 U=54  V=34</pre>
+
+<div class="callout">
+<strong>这组值真的抓到过错。</strong> 实现时曾写成红 81、绿 145，测试<strong>当场报了 4 个 FAIL</strong>。用 libyuv 的整数式 <code>(66r+129g+25b+0x1080)&gt;&gt;8</code> 逐项复核后，确认是实现正确、期望值错，修正后全通过。这说明断言有区分力——如果只写「跑通不崩」，这个偏差永远不会被发现。
+</div>
+
+<p>期望输出：</p>
+<pre><b>OK preview_math: all assertions passed</b></pre>
+
+<h3>第 2 层 · 产物校验（无需设备）</h3>
+<p><code>build-piik.sh</code> 自动完成四项：</p>
+<ol>
+  <li><strong>版本</strong>：<code>versionName=2.6.13 versionCode=2006013</code></li>
+  <li><strong>原生符号</strong>：10 个函数全部在 <code>libpiikhost.so</code> 中导出</li>
+  <li><strong>链接依赖</strong>：<code>libnative_buffer.so</code>（MapPlanes 来源）、<code>libnative_avscreen_capture.so</code> 已链入</li>
+  <li><strong>ArkTS 标记</strong>：<code>屏幕预览</code>、<code>采集统计</code>、<code>srcPixelFormat</code> 等全部存在于 <code>modules.abc</code></li>
+</ol>
+<div class="callout">
+校验 <code>modules.abc</code> 内的中文串必须按 UTF-8 字节搜（Python 的 <code>in</code>），<strong>不能用 <code>strings</code></strong>——它默认不识别多字节 UTF-8，会把所有中文字符串都漏掉，看起来像「界面文案没编进去」。
+</div>
+
+<h3>第 3 层 · 设备实测</h3>
+<pre>hdc install -r entry/build/default/outputs/default/entry-default-signed.hap</pre>
+<p><strong>正常路径：</strong>启动 App → 点状态条「预览」→ 点「启动」→ 系统授权弹窗 → 面板内出现实时画面。统计行形如：</p>
+<pre>running 3120x1600-&gt;780x400 frames=42 fps=14.7 first=210ms miss=0 layout=rgba</pre>
+
+<p><strong>逐项判读：</strong></p>
+<table>
+  <tr><th style="width:34%">现象</th><th>含义</th><th style="width:26%">处理</th></tr>
+  <tr><td>画面正常、<code>layout=rgba</code></td><td>平台侧采集完全正常</td><td>若共享仍黑屏，故障在编码或对端</td></tr>
+  <tr><td>画面正常、<code>layout=nv12</code></td><td>设备回 NV12，走了补齐分支</td><td>正常，说明 <code>Nv12ToRgba</code> 生效</td></tr>
+  <tr><td><code>layout=nv12</code> 且灰底 + 竖彩条</td><td>NV12 当 RGBA 读了</td><td>布局判断有 bug</td></tr>
+  <tr><td><code>frames=0</code>、绿点转琥珀</td><td>启动了但平台没给 buffer</td><td>看 <code>err=</code>；多为系统对话框未确认</td></tr>
+  <tr><td><code>blocked</code> + 「共享正在占用」</td><td>编码流占着会话</td><td>先停共享，这是设计行为</td></tr>
+  <tr><td>画面斜切</td><td>stride 未剥离</td><td><code>FrameByteSize</code>/逐行拷贝有问题</td></tr>
+  <tr><td>画面正常但颜色全错（蓝变橙）</td><td><code>srcPixelFormat</code> 未显式指定</td><td>检查 <code>tickPreview</code> 的 options</td></tr>
+  <tr><td><code>miss</code> 持续增长</td><td>AcquireVideoBuffer 频繁返回空</td><td>采集节流，属正常波动</td></tr>
+</table>
+
+<p><strong>旁证手段：</strong><code>hdc shell hilog | grep PiikPreview</code>，日志域 <code>0xFF10</code>，打印启动参数、每帧耗时、失败步骤。</p>
+
+<h2>五、构建环境的一个坑</h2>
+<p>第一次构建卡在 <code>SignHap</code>：</p>
+<pre>Error Code: 00308018  <b>Too many trash name conflicts</b></pre>
+<p><strong>原因：</strong>沙箱的 <code>rm</code> 拦截器把删除转发到 freedesktop 回收站，hvigor 每次签名都会删一次 <code>signConfigCheckJson.json</code>。累计 999 次后，回收站里已有 <code>signConfigCheckJson.json.999</code>，shim 的 <code>nextName()</code> 到 <code>i &gt; 1000</code> 就抛错。此时 HAP 其实<strong>已经打包完成</strong>，只在最后签名一步失败，看起来像打包坏了。</p>
+<p><strong>处理：</strong>不动个人回收站（那里已有 13,202 项），改为给构建单独指定 <code>XDG_DATA_HOME</code>：</p>
+<pre>export XDG_DATA_HOME=/storage/Users/currentUser/WorkBuddy/piik/.build-trash</pre>
+<p><code>build-piik.sh</code> 已内置这一行。脚本还把测试二进制放在 <code>piik-harmony-app/.exectest/</code> 而非 <code>/tmp</code>——<code>/tmp</code> 在这台机器上是 <code>noexec</code> 挂载，放那里会得到 <code>EACCES</code> 而不是运行结果。</p>
+
+<h2>六、当前状态</h2>
+<div class="cards">
+  <div class="card"><div class="n ok">通过</div><div class="l">离线测试 · 60+ 断言</div></div>
+  <div class="card"><div class="n ok">通过</div><div class="l">C++ / ArkTS 编译</div></div>
+  <div class="card"><div class="n ok">通过</div><div class="l">签名打包 · 49 MB</div></div>
+  <div class="card"><div class="n ok">10/10</div><div class="l">产物符号校验</div></div>
+  <div class="card"><div class="n warn">未执行</div><div class="l">设备实测</div></div>
+</div>
+
+<div class="callout bad">
+<strong>未执行设备实测。</strong>本次工作在无设备连接的环境完成，第 3 层验证需要真机。逻辑与算术层面已由离线测试锁定，构建完整性已由产物校验锁定，但「画面是否真的出来」只能上机确认。这一项是明确的未完成项，不是「应该没问题」。
+</div>
+
+<footer>
+Piik HarmonyOS Client · 2.6.13 · 参考源 <code>piik-probe</code> · 一键构建与校验 <code>build-piik.sh</code>
+</footer>
+
+</div>
+</body>
+</html>

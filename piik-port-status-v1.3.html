@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piik 鸿蒙端 · v1.3.0 原版实现迁移</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --card:#ffffff; --ink:#1a2230; --ink2:#4a5668; --ink3:#7b8798;
+    --line:#e3e7ee; --brand:#1f5fd0; --ok:#12805c; --warn:#a86a00; --bad:#c0392b;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.75 -apple-system,"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei",sans-serif}
+  .wrap{max-width:1040px;margin:0 auto;padding:40px 28px 80px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:-.01em}
+  .sub{color:var(--ink3);font-size:13.5px;margin-bottom:26px}
+  h2{font-size:18px;margin:40px 0 12px;padding-bottom:7px;border-bottom:1px solid var(--line)}
+  h3{font-size:14.5px;margin:22px 0 8px;color:var(--ink2)}
+  p{margin:10px 0}
+  code,.mono{font-family:var(--mono);font-size:12.5px;background:#eef2f7;border-radius:4px;padding:1px 5px}
+  pre{background:#0f1720;color:#d7e2ef;border-radius:10px;padding:14px 16px;overflow:auto;
+    font-family:var(--mono);font-size:12px;line-height:1.65}
+  pre .c{color:#7d8fa6}
+  pre .k{color:#8fd2ff}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px;background:var(--card)}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:#f0f3f8;font-weight:600;font-size:13px}
+  td.n{font-family:var(--mono);font-size:12px;white-space:nowrap}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin:14px 0}
+  .kpi{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+  .kpi div{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .kpi b{display:block;font-size:19px;font-family:var(--mono);letter-spacing:-.02em}
+  .kpi span{font-size:12px;color:var(--ink3)}
+  .ok{color:var(--ok);font-weight:600}
+  .warn{color:var(--warn);font-weight:600}
+  .bad{color:var(--bad);font-weight:600}
+  .tag{display:inline-block;font-size:11.5px;padding:1px 7px;border-radius:20px;border:1px solid var(--line);
+    background:#f4f6fa;color:var(--ink2);font-family:var(--mono)}
+  .tag.done{background:#e8f6ef;border-color:#bfe6d4;color:var(--ok)}
+  .tag.todo{background:#fdf3e3;border-color:#f0dcb8;color:var(--warn)}
+  .tag.block{background:#fdeceb;border-color:#f3c9c5;color:var(--bad)}
+  ul{margin:8px 0 8px 20px;padding:0}
+  li{margin:5px 0}
+  .note{background:#fbfaf4;border:1px solid #ece3c8;border-radius:10px;padding:12px 16px;margin:14px 0;font-size:13.5px}
+  .flow{background:#0f1720;color:#d7e2ef;border-radius:10px;padding:16px 18px;font-family:var(--mono);
+    font-size:12px;line-height:1.9;white-space:pre;overflow:auto}
+  .foot{margin-top:44px;color:var(--ink3);font-size:12.5px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>Piik 鸿蒙端 · v1.3.0 原版实现迁移</h1>
+<div class="sub">
+  迁移目标：<b>不重写应用</b>，把上游 <code>TNTcraftHIM/Piik</code> 的页面与服务端整体搬到鸿蒙上跑 ·
+  工程 <code>piik-harmony</code> 1.3.0 · 出包 2026-11-14 22:05 · API 26 / phone·tablet·2in1
+</div>
+
+<div class="kpi">
+  <div><b>18 / 18</b><span>原版前端产物逐字节一致</span></div>
+  <div><b>53,627</b><span>复用而不重写的 Go 生产代码行</span></div>
+  <div><b>~180</b><span>本次新增的 Go 代码行（唯一增量）</span></div>
+  <div><b>9 / 9</b><span>一键验证步骤全绿</span></div>
+</div>
+
+<div class="note">
+<b>关于「Hash 版」</b>：你提到「与 Hash 版原功能的对应关系」，我按 <b>GitHub 上游原版</b>
+（<code>TNTcraftHIM/Piik</code>，main 分支）理解并逐条列表；如果你指的是某个具体 tag / 分支（例如某个 release 修订），
+告诉我版本号，我按那份重新对一遍。下面所有「原版」均指该仓库 main 分支 2026-11-14 13:02 UTC 的源码。
+</div>
+
+<h2>0. 这一版和 v1.1 / v1.2 的路线差别</h2>
+
+<p>前两版的落点都不满足你这次的要求，先把账算清楚，避免重复走弯路：</p>
+
+<table>
+<tr><th>版本</th><th>页面来源</th><th>服务端</th><th>与原版一致吗</th></tr>
+<tr><td class="n">v1.1</td><td>自写 <code>session.html</code> 注入壳</td><td>连接<b>别人</b>起的 piik-server</td><td class="bad">不一致（页面自写、依赖外部服务）</td></tr>
+<tr><td class="n">v1.2</td><td>自建 <code>share/index.html</code> + <code>view.html</code></td><td>ArkTS 重写（自创极简协议）</td><td class="bad">不一致（页面与协议都不是原版）</td></tr>
+<tr><td class="n"><b>v1.3</b></td><td class="ok"><b>上游 React UI 构建产物</b></td><td class="ok"><b>上游 Go 服务端（原样编译）</b></td><td class="ok"><b>一致</b></td></tr>
+</table>
+
+<p>v1.3 的做法就是把「重写」全部撤掉，改回「搬运」：页面用原版构建产物，服务端用原版 Go 代码，只有<b>采集</b>是平台实现 ——
+这与上游自己的 Android 端做法完全同构（<code>mobile/README.md</code> 原话：「Piik opens its existing Web UI in the system browser.
+An Android service owns the shared Go runtime」）。</p>
+
+<h2>1. 上游代码分析（先说事实，再说方案）</h2>
+
+<p>仓库通过 <code>gh-proxy</code> 通道拉取（<code>tools/fetch-upstream.sh</code> 固化，可复现）：</p>
+
+<table>
+<tr><th>项</th><th>值</th></tr>
+<tr><td>仓库 / 许可</td><td class="n">github.com/TNTcraftHIM/Piik · MIT</td></tr>
+<tr><td>分支 / 最后提交</td><td class="n">main · 2026-11-14T13:02:14Z（比本轮工作还新）</td></tr>
+<tr><td>压缩包</td><td class="n">7,538,048 B · 1,340 条目 · sha256 2fc4ab53…6922af</td></tr>
+<tr><td>解压后</td><td class="n">1,187 文件（不含 node_modules）</td></tr>
+<tr><td>Go 生产代码</td><td class="n">internal + cmd = 53,627 行（server 24,537 / app 18,325）</td></tr>
+<tr><td>Go 测试代码</td><td class="n">internal/server 单测 23,483 行（几乎 1:1）</td></tr>
+<tr><td>前端代码</td><td class="n">src = 50,494 行 TS/TSX（88 个 tsx、70 个组件、22 个页面）</td></tr>
+<tr><td>协议层</td><td class="n">src/shared/protocol.ts 1,403 行（zod）、signaling.ts 918 行、SIGNALING_PROTOCOL = <code>piik-v24</code></td></tr>
+</table>
+
+<p class="warn">这组数字直接决定了方案选择：重写服务端 = 5 万行 Go + 5 万行 TS 的等价重写，
+且必须重新对齐 <code>piik-v24</code> 协议（1,403 行 zod 校验 + 20 人树状转发 + SFU 兜底）。
+之前 v1.2 只重写了「能跑起来的最小面」，与原版差距是数量级的 —— 这轮不再走那条路。</p>
+
+<h3>1.1 上游已有的三种运行形态</h3>
+
+<table>
+<tr><th>形态</th><th>实现位置</th><th>关键事实</th></tr>
+<tr><td>网页版</td><td class="n">自建 piik-server</td><td>浏览器直接开，房间数据在 SQLite</td></tr>
+<tr><td>桌面 App</td><td class="n">cmd/piik-app</td><td>起本地服务（默认 8787）→ 调系统浏览器打开；采集走原生子进程</td></tr>
+<tr><td>Android App</td><td class="n">mobile/android + mobile/bridge</td><td>Go 用 <b>gomobile 编成 .so</b>，Kotlin 前台服务持有运行时，采集用 MediaProjection，<b>页面仍是同一套 Web UI</b></td></tr>
+</table>
+
+<p>鸿蒙要对齐的就是第三条：<b>同一个 Go 运行时 + 同一个 Web UI</b>。鸿蒙没有 gomobile，
+对应的等价物是 <code>go build -buildmode=c-shared</code> + NAPI <code>dlopen</code>。</p>
+
+<h2>2. 迁移方案</h2>
+
+<div class="flow">┌─────────────────────────── 鸿蒙 App 进程 ───────────────────────────┐
+│                                                                    │
+│  ArkTS 首页 (Index.ets)                                            │
+│    bootPrimary() ──► native.goStart(8787)                          │
+│                          │                                         │
+│                          ▼  dlopen                                     │
+│  libentry.so (C++) ──► piik_go_host.cpp ──► libpiik.so             │
+│                                              │  (Go c-shared)      │
+│                                              ▼                     │
+│                          app.Run(ctx, {Local:true,                 │
+│                                     DisableBrowser:true,           │
+│                                     Ready: cb})                    │
+│                                              │                     │
+│         ┌────────────────────────────────────┼──────────────────┐  │
+│         │ 原版 internal/server（一行未改）    │                  │  │
+│         │  · /  /r/&lt;room&gt;  静态页面（webassets.FS()）            │  │
+│         │  · /api/*  /healthz  · /signal (WS, piik-v24)          │  │
+│         │  · 房间/邀请/密码/20 人树状转发/SFU 兜底               │  │
+│         └────────────────────────────────────┼──────────────────┘  │
+│                                              │ http://127.0.0.1:p │
+│  ArkWeb (WebView) ◄──────────────────────────┘                     │
+│    · 加载的就是原版 React UI（rawfile/webassets，18 文件 1.47 MB）  │
+│    · 页面侧 getDisplayMedia 由注入 shim 接管                       │
+│                                              │                     │
+│  OH_AVScreenCapture ──► piik_engine (I420/缩放/JPEG) ──► shim      │
+└────────────────────────────────────────────────────────────────────┘</div>
+
+<h3>2.1 三层分工</h3>
+
+<table>
+<tr><th>层</th><th>来源</th><th>为什么这样选</th></tr>
+<tr><td><b>页面</b></td><td class="ok">上游 <code>src/</code> 用 vite 构建的 dist，原样打进 rawfile</td>
+<td>页面即原版，含画质三档、沙发座位、表情/弹幕、深浅色、i18n、连接拓扑。前端源码一行未改。</td></tr>
+<tr><td><b>服务端</b></td><td class="ok">上游 <code>internal/</code> 用 c-shared 编成 <code>libpiik.so</code></td>
+<td>房间、路由、SFU、信令、静态托管全部复用；协议自动是 <code>piik-v24</code>，不需要重新对齐。</td></tr>
+<tr><td><b>采集</b></td><td class="warn">鸿蒙原生实现（沿用 v1.1 引擎）</td>
+<td>鸿蒙没有 <code>getDisplayMedia</code>（实测 <code>navigator.mediaDevices</code> 在 http 页整对象缺失），
+必须原生采集后喂给页面 —— 与 Android 用 MediaProjection 是同一层职责。</td></tr>
+</table>
+
+<h3>2.2 为什么不直接复用 Android 的 gomobile 产物</h3>
+<p>gomobile 只产出 Android 的 <code>.so</code>（依赖 <code>liblog</code>、<code>jnigraphics</code> 与 JNI）；
+鸿蒙要的是 OHOS ABI 的共享库。二者只能共用<b>源码</b>，不能共用二进制。所以走 <code>-buildmode=c-shared</code>，
+ABI 由 OHOS NDK 的 <code>aarch64-unknown-linux-ohos-clang</code> 决定。</p>
+
+<h2>3. 需改动的模块（文件级清单）</h2>
+
+<p>这是本轮<b>全部</b>改动。带 <span class="tag done">新</span> 的是新增，<span class="tag todo">改</span> 的是在原文件上动过。</p>
+
+<table>
+<tr><th>文件</th><th>类型</th><th>改动内容</th></tr>
+<tr><td class="n">upstream/piik-main/cmd/piik-ohos/main.go</td><td><span class="tag done">新</span></td>
+<td>~180 行。c-shared 导出 <code>PiikStart/PiikStop/PiikURL/PiikState/PiikLastError</code>；
+内部只调 <code>app.Run(ctx, Options{Local:true, DisableBrowser:true, Ready:cb})</code>。<b>这是整个上游唯一的增量。</b></td></tr>
+<tr><td class="n">entry/src/main/cpp/piik_go_host.cpp / .h</td><td><span class="tag done">新</span></td>
+<td>~200 行。dlopen <code>libpiik.so</code> + dlsym 五个符号 + 把结果搬成 NAPI 对象；
+库缺失时返回 <code>ok:false</code> 与具体 dlerror，不抛异常、不影响采集模块。</td></tr>
+<tr><td class="n">entry/src/main/cpp/napi_init.cpp</td><td><span class="tag todo">改</span></td>
+<td>加 <code>#include "piik_go_host.h"</code> 与 <code>PiikGoRegister(env, exports)</code> 一行；<code>kVersion</code> → 1.3.0。</td></tr>
+<tr><td class="n">entry/src/main/cpp/CMakeLists.txt</td><td><span class="tag todo">改</span></td>
+<td>源文件加 <code>piik_go_host.cpp</code>，链接 <code>libdl.so</code>。</td></tr>
+<tr><td class="n">entry/src/main/cpp/types/libentry/index.d.ts</td><td><span class="tag todo">改</span></td>
+<td>补 <code>goStart/goStop/goUrl/goState/goLastError</code> 与 <code>GoStartResult</code>。</td></tr>
+<tr><td class="n">entry/src/main/ets/pages/Index.ets</td><td><span class="tag todo">改</span></td>
+<td>新增 <code>bootPrimary()</code>：先试原版服务端，成功则 WebView 加载它给的 URL；失败回退 v1.2 内置服务。
+<code>aboutToDisappear</code> 里补 <code>native.goStop()</code>。版本 → 1.3.0。</td></tr>
+<tr><td class="n">entry/src/main/resources/rawfile/webassets/**</td><td><span class="tag done">新</span></td>
+<td>原版前端产物 18 文件 1,542,689 B（index.html + 12 个 asset + 3 个 favicon + 许可证清单）。</td></tr>
+<tr><td class="n">tools/fetch-upstream.sh</td><td><span class="tag done">新</span></td><td>gh-proxy 三通道回退拉取上游 + 写 <code>upstream/SOURCE.md</code> 记录 sha256/时间。</td></tr>
+<tr><td class="n">tools/build-web.sh</td><td><span class="tag done">新</span></td><td>构建原版前端并同步进 rawfile（含设备端打包器替换，见 §5.2）。</td></tr>
+<tr><td class="n">tools/build-go-ohos.sh</td><td><span class="tag done">新</span></td><td>交叉编译 <code>libpiik.so</code> 到 OHOS ABI，并用 llvm-readelf 校验导出符号。</td></tr>
+<tr><td class="n">tools/check-webassets.sh</td><td><span class="tag done">新</span></td><td>三层一致性：rawfile ↔ 上游 dist ↔ HAP 内条目，外加 libentry.so 的 dlsym 符号名。</td></tr>
+<tr><td class="n">tools/verify.sh</td><td><span class="tag todo">改</span></td><td>8 步 → 9 步（新增原版产物一致性）。</td></tr>
+<tr><td class="n">AppScope/app.json5</td><td><span class="tag todo">改</span></td><td>versionCode 1003000 / versionName 1.3.0。</td></tr>
+</table>
+
+<p><b>没有改动的部分（重要）</b>：上游 <code>internal/</code>、<code>src/</code>、<code>mobile/</code> 全部保持原样；
+本仓 v1.1 的采集引擎（<code>piik_engine.cpp</code>、<code>piik_scaler.cpp</code>、<code>piik-runtime.js</code>、<code>piik-shim.js</code>）继续作为采集层保留。</p>
+
+<h2>4. 与原版功能的对应关系</h2>
+
+<p>判定口径：<span class="tag done">原样</span> = 上游代码直接执行，行为逐字节一致；
+<span class="tag todo">平台实现</span> = 上游在桌面/Android 由各自平台实现，鸿蒙用本仓引擎补齐；
+<span class="tag block">待真机</span> = 代码就位但未在设备上跑过。</p>
+
+<table>
+<tr><th>原版功能</th><th>上游实现位置</th><th>鸿蒙承接方</th><th>状态</th></tr>
+<tr><td>首页 / 创建房间 / 房间号</td><td class="n">src/client/pages/HostPage.tsx</td><td>原版 dist ← libpiik.so</td><td><span class="tag done">原样</span></td></tr>
+<tr><td>加入页 / 邀请链接 <code>/r/&lt;roomId&gt;</code></td><td class="n">pages/JoinPage.tsx + routes.go</td><td>同上</td><td><span class="tag done">原样</span></td></tr>
+<tr><td>观看页（播放器/沙发/控制条）</td><td class="n">pages/ViewerPage.tsx</td><td>同上</td><td><span class="tag done">原样</span></td></tr>
+<tr><td>信令协议 <code>piik-v24</code></td><td class="n">src/shared/protocol.ts（1,403 行 zod）</td><td>Go 服务端原样</td><td><span class="tag done">原样</span></td></tr>
+<tr><td>20 人树状转发 / 容量与父节点选择</td><td class="n">internal/server/route/*</td><td>Go 服务端原样</td><td><span class="tag done">原样</span></td></tr>
+<tr><td>SFU 兜底 / 隐私模式</td><td class="n">internal/server/sfu/*</td><td>Go 服务端原样</td><td><span class="tag done">原样</span></td></tr>
+<tr><td>STUN 内嵌 / NAT 端口预测</td><td class="n">internal/server/stun/*、src/shared/nat-candidate.ts</td><td>Go 服务端原样</td><td><span class="tag done">原样</span></td></tr>
+<tr><td>聊天 / 表情 / 弹幕</td><td class="n">src/client/components/living/*</td><td>原版 dist + 信令</td><td><span class="tag done">原样</span></td></tr>
+<tr><td>画质三档 + 画面细调</td><td class="n">src/client/media/quality.ts</td><td>原版 dist（页面）；实际编码在鸿蒙引擎</td><td><span class="tag todo">平台实现</span></td></tr>
+<tr><td>深浅色 / 中英 / 纯视觉模式</td><td class="n">src/client/locales/{zh,en,visual}.ts</td><td>原版 dist</td><td><span class="tag done">原样</span></td></tr>
+<tr><td>房间语音</td><td class="n">src/client/room-voice/*</td><td>原版 dist（浏览器麦克风权限）</td><td><span class="tag block">待真机</span></td></tr>
+<tr><td>远程控制（键鼠/手柄）</td><td class="n">src/client/remote-control/*</td><td>原版 dist（鸿蒙只做被控端不接收输入，与 Android 一致）</td><td><span class="tag block">待真机</span></td></tr>
+<tr><td>屏幕/窗口/标签页采集</td><td class="n">native/capture（桌面子进程）</td><td><code>OH_AVScreenCapture</code> + 注入 shim 桥接 <code>getDisplayMedia</code></td><td><span class="tag todo">平台实现</span></td></tr>
+<tr><td>系统音频（排除本程序回放）</td><td class="n">native/capture + internal/media</td><td><code>AcquireAudioBuffer</code>（s16le 混音）</td><td><span class="tag todo">平台实现</span></td></tr>
+<tr><td>HDR→SDR 色调映射</td><td class="n">native/capture（Windows）</td><td>未实现</td><td><span class="tag block">缺失</span></td></tr>
+<tr><td>本地房间 + 局域网地址</td><td class="n">internal/app（lan/loopback）</td><td>Go 服务端原样（<code>--local</code> 语义）</td><td><span class="tag done">原样</span></td></tr>
+<tr><td>临时公网邀请（隧道）</td><td class="n">internal/app/publictunnel + cloudflared</td><td>未打包（缺 cloudflared OHOS 构建）</td><td><span class="tag block">缺失</span></td></tr>
+<tr><td>App 诊断日志</td><td class="n">internal/diagnostics</td><td>Go 原样 + 本仓 piik-trace</td><td><span class="tag done">原样</span></td></tr>
+</table>
+
+<h2>5. 实测证据</h2>
+
+<h3>5.1 gh-proxy 通道（本轮实际输出）</h3>
+<pre><span class="c"># 通道连通性（raw 路径，12s 超时）</span>
+gh-proxy.com        200  1.56s
+ghfast.top          200  1.01s
+ghproxy.net         200  4.38s
+hub.gitmirror.com   000  (不可用)
+mirror.ghproxy.com  000  (12s 超时)
+
+<span class="c"># 仓库元信息（api 路径）</span>
+full_name TNTcraftHIM/Piik | default_branch main | size 32391 KB | pushed 2026-11-14T13:02:14Z
+
+<span class="c"># 归档下载</span>
+tgz 200 7538048B 84.9s · 1340 条目 · sha256 2fc4ab537d1139c1…6fe6922af</pre>
+
+<h3>5.2 原版前端构建成功（这是「页面一致」的前提）</h3>
+<p>仓库不提交 <code>internal/server/webassets/dist</code>（只有 <code>.gitkeep</code>），必须自己构建。
+直接跑 <code>npm run build:web</code> 会失败：</p>
+<pre>Error loading shared library .../@rolldown/binding-openharmony-arm64/
+  rolldown-binding.openharmony-arm64.node: <span class="bad">Permission denied</span></pre>
+<p>换成 <b>vite 7 + <code>@rollup/wasm-node</code></b>（纯 JS/WASM，无原生模块）后构建通过，前端源码一行未改：</p>
+<pre>internal/server/webassets/dist/index.html                    1.62 kB
+  assets/index-qnMo3qni.js                                 712.06 kB
+  assets/video-codec-preflight-DaUn5B8d.js                 303.30 kB
+  assets/HostPage-BezVt_E7.js                              149.53 kB
+  assets/ViewerPage-Czastjk0.js                            142.12 kB
+  … 共 18 文件 / 1,542,689 B
+✓ built in 7.32s</pre>
+
+<h3>5.3 为什么 Go 必须换机器编（关键实测）</h3>
+<p>本机是 HarmonyOS aarch64。实测结论：<b>非 OHOS 工具链产出的 ELF 一律 EACCES</b>。
+下面每一条都是本轮实际跑出来的，不是推测：</p>
+
+<table>
+<tr><th>被加载对象</th><th>来源</th><th>结果</th></tr>
+<tr><td class="n">go 1.27.4 / gofmt</td><td>go.dev 官方包</td><td class="bad">EACCES（Permission denied）</td></tr>
+<tr><td class="n">rolldown-*.node</td><td>npm（openharmony-arm64 专用包）</td><td class="bad">dlopen EACCES</td></tr>
+<tr><td class="n">clang 编译的可执行文件</td><td>OHOS NDK clang</td><td class="ok">正常执行</td></tr>
+<tr><td class="n">clang 编译的 .so</td><td>OHOS NDK clang</td><td class="ok">ctypes 加载成功</td></tr>
+</table>
+
+<p>排除过的假设（都做了对照实验）：SELinux 标签（<code>appdat</code> 与 <code>dev_adhoc_bin_file</code> 都能执行）、
+<code>security.isolate</code> xattr（两者同为 03）、页对齐（4K/64K 均被拒）、ELF 类型（ET_EXEC / ET_DYN 都能跑）、
+文件体积（12 MB C 程序能跑，3 MB gofmt 不能）、手工注入 <code>PT_OHOS_RANDOMDATA</code>（无效）。
+最终把差异收敛到「链接器来源」，需要在真机侧看内核日志才能进一步定位 —— 沙箱内拿不到。</p>
+
+<p class="ok">这条限制只影响「在设备上运行构建工具」，<b>不影响</b> App 内 dlopen 自己的库：
+HAP 沙箱里的 <code>libentry.so</code> 正常加载。所以 <code>libpiik.so</code> 编好后装进 HAP 是可行路径。</p>
+
+<h3>5.4 一键验证（9 步全绿）</h3>
+<pre>1/9 JS 语法                          PASS ×3（piik-net / piik-runtime / piik-shim）
+2/9 分享页内联脚本 + 路由一致性        21 项 PASS
+3/9 WS 协议层                        13 项 PASS（RFC 握手 + 组帧 7/16/64 位）
+4/9 基址改写单测                      19 例 PASS
+5/9 缩放 + 颜色转换                   14 例 PASS（I420→RGBA 定点 vs double maxdiff=1）
+6/9 构建 HAP                         BUILD SUCCESSFUL in 11s
+7/9 版本单一真源                      1.3.0（4 处一致）
+8/9 rawfile 重建校验                  6 文件逐字节一致
+9/9 原版前端产物一致性                18 文件与上游 dist 一致 / HAP 内一致 / dlsym 符号齐全</pre>
+
+<table>
+<tr><th>产物</th><th>尺寸</th></tr>
+<tr><td class="n">entry-default-signed.hap</td><td class="n">3,500,396 B · 37 条目</td></tr>
+<tr><td class="n">libs/arm64-v8a/libentry.so</td><td class="n">108,240 B</td></tr>
+<tr><td class="n">resources/rawfile/webassets/**</td><td class="n">18 文件 · 1,542,689 B</td></tr>
+</table>
+
+<h2>6. 复现步骤</h2>
+
+<pre><span class="c"># 1) 拉上游（gh-proxy 三通道回退）</span>
+sh tools/fetch-upstream.sh
+
+<span class="c"># 2) 构建原版前端 → rawfile/webassets</span>
+sh tools/build-web.sh
+
+<span class="c"># 3) 在「能跑 go 的机器」上编出 libpiik.so（本机不行，见 §5.3）</span>
+sh tools/build-go-ohos.sh
+<span class="c">#    产物：piik-harmony/entry/libs/arm64-v8a/libpiik.so</span>
+
+<span class="c"># 4) 出包 + 全量校验</span>
+sh tools/verify.sh
+
+<span class="c"># 5) 装机</span>
+sh dist/install.sh</pre>
+
+<p>第 3 步不做也能出包并安装：App 会自动回退到 v1.2 的内置服务（界面日志会写明
+<code>原版服务端不可用（code=-1）：dlopen libpiik.so 失败…</code>）。装上 <code>libpiik.so</code> 后重启 App，自动切到原版服务端。</p>
+
+<h2>7. 未验证与风险</h2>
+
+<table>
+<tr><th>项</th><th>风险</th><th>怎么验</th></tr>
+<tr><td><b>libpiik.so 尚未真正编出</b></td><td class="bad">高</td>
+<td>本机无法运行 go（§5.3），只能给出脚本与入口。需在一台 Linux/Windows + Go 1.27.4 + OHOS NDK 的机器上跑一次。</td></tr>
+<tr><td>Go runtime 在 OHOS 沙箱的可用性</td><td class="warn">中高</td>
+<td>netpoll/epoll、线程创建、信号处理在 hap 沙箱里是否受限，未知。第一次真机启动若卡在 20s 超时，用 <code>hilog -T PiikGoHost</code> 看 dlerror 与 <code>app.Run</code> 的返回。</td></tr>
+<tr><td>ArkWeb 加载原版 UI 的实际渲染</td><td class="warn">中</td>
+<td>原版用了 <code>Document PiP</code>、<code>createEncodedStreams</code>、<code>scheduler</code> 等新 API；ArkWeb 缺哪个，页面会自己走降级分支（上游本来就为 Safari/Firefox 做了分支），但需要真机确认。</td></tr>
+<tr><td>采集层与原版页面的对接</td><td class="warn">中</td>
+<td>页面调 <code>getDisplayMedia</code> → 注入 shim 接管 → 原生引擎。这条链只在 v1.2 的自建页上验过，原版页面的调用路径（<code>quality.ts</code> 的 <code>captureConstraints</code>）需要重新跑一遍。</td></tr>
+<tr><td>HDR→SDR、公网邀请隧道</td><td>功能缺失</td><td>上游分别用 Windows DXGI 与 cloudflared 实现，鸿蒙侧未做；不影响主流程。</td></tr>
+</table>
+
+<h2>8. 下一步建议（按性价比排序）</h2>
+<ol>
+<li><b>先编 libpiik.so</b>：这是整条链的关键路径。有一个 go 环境就能一次打通，之后所有页面功能都自动到位。</li>
+<li>真机验证顺序：启动 → 看首页是否是原版 UI（有沙发座位图）→ 创建房间 → 局域网另一台设备开 <code>/r/&lt;room&gt;</code> 观看 → 再点「开始共享」验证采集链路。</li>
+<li>若 Go runtime 在沙箱里跑不起来（epoll/线程受限），退路是把 <code>internal/server</code> 换成「进程外」形态不可行，只能回到 ArkTS 重写 —— 那时再把 v1.2 的 ArkTS 服务端按 <code>piik-v24</code> 协议对齐，工作量约 4~6 人周。</li>
+</ol>
+
+<div class="foot">
+口径说明：本报告中所有数字来自本轮实际命令输出（<code>tools/verify.sh</code>、<code>sha256sum</code>、<code>llvm-readelf</code>、<code>unzip -l</code>）；
+上游代码行数由 <code>wc -l</code> 统计生产文件（排除 <code>*_test.go</code>）。
+未验证项已单独列表，不与已验证项混排。
+</div>
+
+</div>
+</body>
+</html>

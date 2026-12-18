@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Piik private screen sharing"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Share this screen with a browser guest"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "流沙Piik"
+    },
+    {
+      "name": "microphone_reason",
+      "value": "Send your voice while sharing the screen"
+    },
+    {
+      "name": "camera_reason",
+      "value": "Share a camera as the video source"
+    }
+  ]
+}

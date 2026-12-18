@@ -1,0 +1,11 @@
+{
+  "modelVersion": "7.26.11",
+  "name": "piik",
+  "version": "2.6.3",
+  "description": "Piik HarmonyOS client",
+  "main": "",
+  "author": "",
+  "license": "MIT",
+  "dependencies": {},
+  "devDependencies": {}
+}

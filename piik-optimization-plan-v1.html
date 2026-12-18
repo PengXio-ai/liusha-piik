@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piik 优化方案 v1 · 移动端体验 / 延迟 / 外网分享 / 声音同步</title>
+<style>
+  :root{
+    --bg:#f6f7f9; --panel:#ffffff; --ink:#171a1f; --ink-2:#4a525e; --ink-3:#78818f;
+    --line:#e3e6eb; --line-2:#eef0f4;
+    --accent:#0b6bcb; --accent-soft:#eaf2fc;
+    --ok:#0f8a5f; --ok-soft:#e9f6f0;
+    --warn:#b76a00; --warn-soft:#fdf3e4;
+    --bad:#c0392b; --bad-soft:#fbeceb;
+    --code-bg:#f2f4f7; --code-ink:#22303f;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font:15px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font-feature-settings:"kern" 1;
+  }
+  .wrap{max-width:1080px; margin:0 auto; padding:52px 28px 96px}
+
+  /* ---------- header ---------- */
+  header.top{margin-bottom:38px; padding-bottom:26px; border-bottom:2px solid var(--ink)}
+  .kicker{font-size:12px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-3); font-weight:600; margin-bottom:12px}
+  h1{margin:0 0 14px; font-size:31px; line-height:1.3; letter-spacing:-.015em; font-weight:700}
+  .sub{color:var(--ink-2); font-size:15px; max-width:78ch; margin:0}
+  .meta{display:flex; flex-wrap:wrap; gap:8px 22px; margin-top:18px; font-size:12.5px; color:var(--ink-3)}
+  .meta b{color:var(--ink-2); font-weight:600}
+
+  /* ---------- sections ---------- */
+  section{margin:52px 0 0}
+  h2{
+    font-size:21px; margin:0 0 6px; letter-spacing:-.01em; font-weight:700;
+    display:flex; align-items:baseline; gap:12px; flex-wrap:wrap;
+  }
+  h2 .tag{
+    font-size:11px; font-weight:700; letter-spacing:.08em; padding:2.5px 8px; border-radius:4px;
+    background:var(--ink); color:#fff; flex:none;
+  }
+  h2 .tag.p0{background:var(--bad)} h2 .tag.p1{background:var(--warn)} h2 .tag.p2{background:var(--ink-3)}
+  .lead{color:var(--ink-2); margin:0 0 20px; max-width:80ch; font-size:14.5px}
+  h3{font-size:15px; margin:28px 0 10px; font-weight:700; color:var(--ink)}
+  h3:first-of-type{margin-top:18px}
+  h4{font-size:13.5px; margin:20px 0 8px; font-weight:700; color:var(--ink-2)}
+
+  /* ---------- tables ---------- */
+  .tbl-wrap{overflow-x:auto; margin:14px 0 18px; border:1px solid var(--line); border-radius:8px; background:var(--panel)}
+  table{border-collapse:collapse; width:100%; font-size:13px}
+  th,td{padding:9px 12px; text-align:left; vertical-align:top; border-bottom:1px solid var(--line-2)}
+  thead th{background:var(--panel); font-size:11.5px; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-3); font-weight:700; border-bottom:1px solid var(--line); white-space:nowrap}
+  tbody tr:last-child td{border-bottom:none}
+  tbody tr:hover{background:#fafbfc}
+  td.num{font-variant-numeric:tabular-nums; white-space:nowrap}
+  td.nowrap{white-space:nowrap}
+  code{font-family:var(--mono); font-size:12px; background:var(--code-bg); color:var(--code-ink); padding:1.5px 5px; border-radius:3.5px; word-break:break-word}
+  pre{background:var(--code-bg); border:1px solid var(--line); border-radius:8px; padding:13px 15px; overflow-x:auto; margin:12px 0 18px}
+  pre code{background:none; padding:0; font-size:12px; line-height:1.65}
+
+  /* ---------- pills ---------- */
+  .pill{display:inline-block; font-size:11px; font-weight:700; padding:1.5px 7px; border-radius:4px; white-space:nowrap; letter-spacing:.02em}
+  .pill.bad{background:var(--bad-soft); color:var(--bad)}
+  .pill.warn{background:var(--warn-soft); color:var(--warn)}
+  .pill.ok{background:var(--ok-soft); color:var(--ok)}
+  .pill.info{background:var(--accent-soft); color:var(--accent)}
+  .pill.mute{background:#eef0f4; color:var(--ink-3)}
+
+  /* ---------- callouts ---------- */
+  .call{border-left:3px solid var(--accent); background:var(--accent-soft); padding:13px 16px; border-radius:0 7px 7px 0; margin:16px 0; font-size:13.5px; color:#123a5e}
+  .call.warn{border-left-color:var(--warn); background:var(--warn-soft); color:#6b4100}
+  .call.bad{border-left-color:var(--bad); background:var(--bad-soft); color:#7d2620}
+  .call.ok{border-left-color:var(--ok); background:var(--ok-soft); color:#0a5c40}
+  .call b{font-weight:700}
+  .call p{margin:0 0 8px} .call p:last-child{margin:0}
+
+  /* ---------- structure blocks ---------- */
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:16px 0}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+  .box{background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:14px 16px}
+  .box .hd{font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--ink-3); font-weight:700; margin-bottom:9px}
+  .box ul{margin:0; padding-left:17px; font-size:13px; color:var(--ink-2)}
+  .box li{margin:5px 0}
+  .box li:first-child{margin-top:0}
+  .box li:last-child{margin-bottom:0}
+
+  ul.plain{margin:10px 0 16px; padding-left:20px; font-size:13.5px; color:var(--ink-2)}
+  ul.plain li{margin:7px 0}
+  ul.plain li b{color:var(--ink); font-weight:600}
+
+  ol.steps{margin:12px 0 18px; padding-left:22px; font-size:13.5px; color:var(--ink-2)}
+  ol.steps li{margin:9px 0}
+  ol.steps li b{color:var(--ink); font-weight:600}
+
+  /* ---------- checklist ---------- */
+  .check{background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 16px; margin:14px 0 18px}
+  .check .row{display:flex; gap:11px; padding:9px 0; border-bottom:1px solid var(--line-2); font-size:13px; align-items:flex-start}
+  .check .row:last-child{border-bottom:none}
+  .check .boxmark{
+    flex:none; width:14px; height:14px; margin-top:3px; border:1.5px solid var(--ink-3);
+    border-radius:3px;
+  }
+  .check .txt{flex:1; color:var(--ink-2)}
+  .check .txt b{color:var(--ink); font-weight:600}
+  .check .meas{flex:none; font-family:var(--mono); font-size:11.5px; color:var(--ink-3); white-space:nowrap; margin-top:1px}
+
+  /* ---------- footer ---------- */
+  footer{margin-top:64px; padding-top:22px; border-top:1px solid var(--line); font-size:12.5px; color:var(--ink-3)}
+  footer b{color:var(--ink-2)}
+  .sep{height:1px; background:var(--line); margin:34px 0}
+  .toc{background:var(--panel); border:1px solid var(--line); border-radius:9px; padding:18px 22px; margin:26px 0 0}
+  .toc .hd{font-size:11.5px; letter-spacing:.07em; text-transform:uppercase; color:var(--ink-3); font-weight:700; margin-bottom:11px}
+  .toc ol{margin:0; padding-left:19px; font-size:13.5px; color:var(--ink-2)}
+  .toc li{margin:6px 0}
+  .toc a{color:var(--ink); text-decoration:none; border-bottom:1px solid var(--line)}
+  .toc a:hover{color:var(--accent); border-bottom-color:var(--accent)}
+  .toc .why{color:var(--ink-3); font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="kicker">Piik · HarmonyOS 客户端与媒体链路</div>
+  <h1>优化方案 v1：移动端体验 / 延迟 / 外网分享 / 声音同步</h1>
+  <p class="sub">
+    本方案基于对现有代码的逐行核查（ArkTS 页面 5 个文件、C++ 采集编码 6 个文件、Go 侧 mediaedge / nativehost / nativeaudio / server 全链路），
+    以及 OpenHarmony API 26 SDK 头文件的能力边界确认。每一项都给出可测的验收标准，并明确标注取舍与未核实项。
+  </p>
+  <div class="meta">
+    <span><b>基线版本</b> 2.6.51（versionCode 2006051）</span>
+    <span><b>编制日期</b> 2026-11-17</span>
+    <span><b>适用平台</b> HarmonyOS NEXT（phone / tablet / 2in1）</span>
+    <span><b>代码规模</b> ArkTS 3,405 行 · C++ 采集编码 ~6,000 行 · Go 媒体链路</span>
+  </div>
+</header>
+
+<!-- ======================= 摘要 ======================= -->
+<section id="summary">
+  <h2>一、结论先行</h2>
+  <p class="lead">
+    四个方向的问题性质完全不同，不能用同一套办法处理。按「修缺失 → 修错误 → 修慢 → 修糙」的原则排序，
+    而不是按提问顺序。理由见表末。
+  </p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr><th>序</th><th>模块</th><th>问题性质</th><th>当前状态</th><th>本方案投入</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="num"><span class="pill bad">P0-1</span></td>
+          <td class="nowrap"><b>外网分享</b></td>
+          <td>功能<b>缺失</b>：鸿蒙端拿不到可用外网链接</td>
+          <td><span class="pill bad">不可用</span> 无 cloudflared 鸿蒙构建，<code>link</code> 模式降级为 <code>local</code></td>
+          <td>收敛到站点模式 + 修 4 处服务端缺陷</td>
+        </tr>
+        <tr>
+          <td class="num"><span class="pill bad">P0-2</span></td>
+          <td class="nowrap"><b>声音同步</b></td>
+          <td>功能<b>不正确</b>：A/V 无共同时间基，漂移无补偿</td>
+          <td><span class="pill bad">结构性缺陷</span> 音频 SR 透传被显式关闭，接收端音频 SR 分支为空</td>
+          <td>打通 SR + 采集时钟对齐 + 漂移闭环</td>
+        </tr>
+        <tr>
+          <td class="num"><span class="pill warn">P1-3</span></td>
+          <td class="nowrap"><b>延迟</b></td>
+          <td>性能<b>可量化削减</b>：三处硬缓冲</td>
+          <td><span class="pill warn">偏高</span> 8 帧桥接通道 267ms、编码等待 40ms、4ms 轮询</td>
+          <td>收窄 5 处缓冲 + 5 段埋点</td>
+        </tr>
+        <tr>
+          <td class="num"><span class="pill warn">P1-4</span></td>
+          <td class="nowrap"><b>移动端体验</b></td>
+          <td>可用性<b>细节</b>：触控、断点、键盘、重绘</td>
+          <td><span class="pill warn">能用但难用</span> 触控区 21vp、无断点、无键盘避让</td>
+          <td>断点 + 48vp + 拆组件 + 定时器按需</td>
+        </tr>
+        <tr>
+          <td class="num"><span class="pill mute">P2-5</span></td>
+          <td class="nowrap"><b>设置模块</b></td>
+          <td>模块<b>打磨</b>：死代码、仅 2 项、混排</td>
+          <td><span class="pill mute">简陋</span> <code>roomMode</code> 写入无调用点，诊断与可编辑项同屏</td>
+          <td>接通 + 分组 + 扩展 + 校验</td>
+        </tr>
+        <tr>
+          <td class="num"><span class="pill mute">P2-6</span></td>
+          <td class="nowrap"><b>日志模块</b></td>
+          <td>模块<b>打磨</b>：事件链路断裂、轮询开销</td>
+          <td><span class="pill mute">可用但粗糙</span> LOG 事件分支不可达，1.5s 读 64KB，每次重绘 9×200 过滤</td>
+          <td>增量拉取 + 虚拟化 + 复制导出</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="call">
+    <p><b>为什么不是按提问顺序排：</b>1）外网分享在鸿蒙上不是「效果不好」，而是<b>根本没有</b>——用户点分享拿不到能被外部访问的链接，这是功能性缺失，优先级最高；2）声音同步是「有声音但对不上」，属于实现错误，且已定位到确切代码位置（音频 SR 透传被关闭），修复路径清晰；3）延迟与移动端体验是在功能可用基础上的质量提升，收益明确但不改变「能不能用」；4）设置与日志属于模块打磨，放在功能与性能稳定之后，避免在同一份 <code>Index.ets</code> 上反复返工。</p>
+  </div>
+
+  <div class="toc">
+    <div class="hd">目录</div>
+    <ol>
+      <li><a href="#baseline">现状体检：可量化的基线</a> <span class="why">— 所有优化的出发点，含未度量项的诚实标注</span></li>
+      <li><a href="#share">P0-1 外网分享</a> <span class="why">— 鸿蒙端主路径改为站点模式，不移植 cloudflared</span></li>
+      <li><a href="#sync">P0-2 声音同步</a> <span class="why">— SR 打通 + 共同时间基 + 漂移闭环 + 多人</span></li>
+      <li><a href="#latency">P1-3 延迟</a> <span class="why">— 5 处缓冲收窄 + 端到端埋点</span></li>
+      <li><a href="#mobile">P1-4 移动端体验</a> <span class="why">— 断点 / 触控 / 键盘 / 重绘 / 拆组件</span></li>
+      <li><a href="#settings">P2-5 设置模块</a> <span class="why">— 接通死代码、分组、扩展、校验</span></li>
+      <li><a href="#logs">P2-6 日志模块</a> <span class="why">— 增量拉取、虚拟化、复制导出</span></li>
+      <li><a href="#schedule">实施排期与迭代纪律</a> <span class="why">— 遵守「每轮说明 + 确认 + 保留 5 版」</span></li>
+      <li><a href="#risk">风险、取舍与未核实项</a> <span class="why">— 哪些不能打包票</span></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ======================= 现状基线 ======================= -->
+<section id="baseline">
+  <h2>二、现状体检：可量化的基线</h2>
+  <p class="lead">
+    没有度量就没有优化。下表中<b>已验证</b>的是代码里读得到的确切数值，<b>未度量</b>的是当前无法给出实测值、需要先埋点的环节。
+    本方案的第一批工作就是把「未度量」变成「已度量」。
+  </p>
+
+  <h3>2.1 已确认的量化事实</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr><th>维度</th><th>指标</th><th>当前值</th><th>证据位置</th></tr>
+      </thead>
+      <tbody>
+        <tr><td rowspan="4" class="nowrap">页面结构</td><td>页面数与单文件规模</td><td class="num">1 个页面 / 2,636 行 / 单 <code>struct</code></td><td><code>pages/Index.ets:151-2637</code></td></tr>
+        <tr><td>状态变量与定时器</td><td class="num">52 个 <code>@State</code> / 4 个 <code>setInterval</code></td><td><code>Index.ets:339,342,345,831</code></td></tr>
+        <tr><td>最短定时器周期</td><td class="num">120ms（预览）/ 200ms（选择器）</td><td><code>Index.ets:831,342</code></td></tr>
+        <tr><td>硬编码尺寸</td><td class="num">约 84 处（字号 60 / 宽高 12 / 圆角 5 / 其他 7）</td><td>全文件统计</td></tr>
+
+        <tr><td rowspan="3" class="nowrap">触控与适配</td><td>响应式 API 使用</td><td class="num">0（无 mediaquery / GridRow / 断点）</td><td>全 5 个 ArkTS 文件零命中</td></tr>
+        <tr><td>点击目标 &lt; 48vp 的数量</td><td class="num">19 个中 ≥10 个仅 21–24vp</td><td><code>Index.ets:1941-1952,1301-1340,2042-2065</code></td></tr>
+        <tr><td>键盘避让 / 回车提交</td><td class="num">0</td><td><code>keyboardAvoid/onSubmit</code> 零命中</td></tr>
+
+        <tr><td rowspan="5" class="nowrap">延迟缓冲</td><td>采集→Go 桥接帧通道</td><td class="num">8 帧 ≈ <b>267ms</b> @30fps</td><td><code>mobile/bridge/capture.go:67</code></td></tr>
+        <tr><td>编码器取帧等待</td><td class="num">40ms（&gt; 帧间隔 33ms）</td><td><code>video_encoder.cpp:377-379</code></td></tr>
+        <tr><td>采集无帧轮询</td><td class="num">4ms 忙等</td><td><code>screen_capture.cpp:1087,1100</code></td></tr>
+        <tr><td>中继包重组超时</td><td class="num">1000ms（仅丢包时触发）</td><td><code>mediaedge/relay_input.go:118-125</code></td></tr>
+        <tr><td>Pacer 发送队列</td><td class="num">200ms 上限 / 3ms 时隙</td><td><code>media/forwarding/transport.go:516</code></td></tr>
+
+        <tr><td rowspan="4" class="nowrap">音频</td><td>采集回调帧长</td><td class="num">960 采样 = 20ms <span class="pill ok">已改</span></td><td><code>audio_capture.cpp:140</code> <code>system_audio.cpp:164</code></td></tr>
+        <tr><td>混音 FIFO 深度</td><td class="num">2 帧 = 20–40ms <span class="pill ok">已改</span></td><td><code>audio_mix.go:32</code></td></tr>
+        <tr><td>PCM 重切缓冲上限</td><td class="num">160ms</td><td><code>harmonycore/pcm.go:13</code></td></tr>
+        <tr><td>音频 SR 透传</td><td class="num"><span class="pill bad">已禁用</span> 接收端音频 SR 分支为空</td><td><code>media/forwarding/audio_output.go:69</code> <code>mediaedge/receiver.go:441-447</code></td></tr>
+
+        <tr><td rowspan="3" class="nowrap">外网</td><td>鸿蒙 <code>link</code> 模式</td><td class="num"><span class="pill bad">结构性不可用</span></td><td><code>harmonycore/core.go:116-125</code> <code>bridge/runtime.go:145-151</code></td></tr>
+        <tr><td>公共 STUN</td><td class="num">3 个硬编码，其中 2 个第三方消费级</td><td><code>config/public_stun.go:18</code></td></tr>
+        <tr><td>首屏资源（gzip）</td><td class="num">≈ 216KB（3 条 preload）</td><td><code>server/webassets/dist/</code> 实测</td></tr>
+
+        <tr><td rowspan="2" class="nowrap">日志</td><td>拉取方式</td><td class="num">每 1.5s 读文件尾部 64KB 全量重解析</td><td><code>Index.ets:991-1015</code></td></tr>
+        <tr><td>单次重绘过滤开销</td><td class="num">约 9 × 200 次比较（预览开启时 8Hz）</td><td><code>Index.ets:1400,1455,1465,1268</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>2.2 尚未度量、需先埋点的环节</h3>
+  <div class="call warn">
+    <p><b>以下数值当前无实测数据，任何「优化 50%」的说法都是猜测。</b>本方案第一批任务即为这些环节加上端到端打点，取得基线后再谈削减目标。</p>
+  </div>
+  <ul class="plain">
+    <li><b>采集→编码器</b>的实际排队时长（理论 0–40ms，无实测）</li>
+    <li><b>编码→RTP 发出</b>的应用层耗时（含 Pacer 排队）</li>
+    <li><b>端到端单程</b>（采集时刻 → 对方渲染时刻），需在两端用同一 monotonic 时钟换算</li>
+    <li><b>音画实际偏移</b>：前端已有 <code>audioVideoPlayoutDeltaMs</code>（<code>webrtc/stats.ts:1049</code>）但只用于展示，未落库、未告警</li>
+    <li><b>音频硬件时钟与 Go ticker 的长期偏差</b>（ppm 级，需连续 10 分钟以上采样）</li>
+    <li><b>鸿蒙端 CPU / 功耗</b>在 1080p30 与 1200p30 下的差异</li>
+  </ul>
+</section>
+
+<!-- ======================= P0-1 外网分享 ======================= -->
+<section id="share">
+  <h2><span class="tag p0">P0-1</span> 外网分享</h2>
+  <p class="lead">
+    当前鸿蒙端之所以拿不到可用的外网链接，不是配置问题，是<b>依赖缺失</b>：<code>link</code> 模式完全依赖 cloudflared 二进制，
+    而 cloudflared 没有鸿蒙构建，代码里直接把它降级成 <code>local</code>。
+  </p>
+
+  <h3>3.1 优化目标</h3>
+  <ul class="plain">
+    <li>鸿蒙端用户点击分享后，能得到一条<b>任何外部网络环境下的浏览器都能打开</b>的链接，不需要对方装 App、不需要同一局域网。</li>
+    <li>链接的<b>可达性可预期</b>：不会因为进程重启而失效、不会因为服务器重启而让所有在线用户掉线。</li>
+    <li>打不通时，用户看到的是<b>能指导行动的原因</b>，而不是一句「没有可用的媒体线路」。</li>
+  </ul>
+
+  <h3>3.2 核心决策：不移植 cloudflared</h3>
+  <div class="call bad">
+    <p><b>把 cloudflared 移植到鸿蒙，是投入产出比最差的选项。</b>理由有三：</p>
+    <p>1）它是 Go 二进制，要用 NDK 交叉编译全套 QUIC/HTTP2 栈，且 Android 版已经需要打 <code>edge-fallback.patch</code> 才能绕开移动网络下的 QUIC 阻断（<code>mobile/cloudflared/edge-fallback.patch:1-12</code>），鸿蒙侧要重走一遍；<br>
+    2）Quick Tunnel 分配的是随机 <code>*.trycloudflare.com</code> 域名（<code>publictunnel/process.go:35-37</code>），<b>重启即变</b>，用户已发出去的链接直接失效；<br>
+    3）就绪判定依赖 cloudflared 的英文日志文本 <code>Registered tunnel connection</code>（<code>process.go:347-349</code>），上游改文案就误判，冷启动最坏 30s × 4 次 ≈ 2 分钟。</p>
+  </div>
+  <p>
+    正解是把外网分享<b>收敛到已经存在的站点模式</b>（<code>--site</code> / <code>ConnectSite</code>）。站点模式不依赖 cloudflared，
+    自带 STUN、自带 SFU 中继、域名固定、支持多观看者，是唯一能稳定服务「外部网络用户」的路径。
+    <b>这条路径已经写好了</b>，缺的是把它作为鸿蒙端的主推路径，并修掉它自身的 4 个缺陷。
+  </p>
+
+  <h3>3.3 具体优化点</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr><th style="width:3%">#</th><th style="width:24%">优化点</th><th style="width:33%">现状</th><th style="width:40%">改法</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="num">1</td>
+          <td><b>鸿蒙端主路径切换</b></td>
+          <td><code>runtime.go:145-151</code> 检测不到 cloudflared 就从 <code>modes</code> 里剔除 <code>link</code>，默认值仍写 <code>ModeLink</code> 再回落 <code>local</code>，用户无感知地被降级到局域网</td>
+          <td>鸿蒙端 <code>modes</code> 只保留 <code>local</code>，新增 <code>site</code> 作为外网分享入口。设置面板的「外网分享」直接引导填站点地址（<code>siteInput</code> 已存在，<code>Index.ets:1730</code>），不再暴露不可用的隧道选项</td>
+        </tr>
+        <tr>
+          <td class="num">2</td>
+          <td><b>修 <code>InviteURL</code> 丢 path</b></td>
+          <td><code>signal/server.go:314-320</code> 把 <code>Path</code> 硬写成 <code>/r/&lt;id&gt;</code>、<code>RawQuery</code> 清空。站点部署在子路径（如 <code>https://x.com/piik</code>）时，邀请链接被截断到根路径 → 外部用户 404</td>
+          <td>保留 <code>PublicBaseURL</code> 的 path 前缀：<code>invite.Path = base.Path + "/r/" + roomID</code>，并加单测覆盖带前缀的 base URL</td>
+        </tr>
+        <tr>
+          <td class="num">3</td>
+          <td><b>站点访问签名密钥持久化</b></td>
+          <td><code>server/app/access.go:90-94</code> 每进程随机生成 32B 密钥 → <b>服务一重启，所有在线用户 cookie 失效全部掉线</b>；多副本部署时各副本密钥不同，天然不能横向扩展</td>
+          <td>改为从 <code>SITE_ACCESS_SECRET</code> 环境变量读取；未配置时退化为随机并打警告日志。文档补一条「生产必须配置」</td>
+        </tr>
+        <tr>
+          <td class="num">4</td>
+          <td><b>viewer grant 加有效期</b></td>
+          <td><code>room/store.go:990-996</code> grant 无 TTL 字段，唯一失效手段是 rotate/revoke（要求 Host 在线）。链接一旦流出，永久有效</td>
+          <td>房间级配置 <code>grantTTL</code>，默认 24h（与站点 cookie 的 24h 对齐），签发时写入过期时刻，验证时校验。Host 页显示「链接有效期至 …」</td>
+        </tr>
+        <tr>
+          <td class="num">5</td>
+          <td><b>STUN 从消费级改为自有</b></td>
+          <td><code>config/public_stun.go:18</code> 默认 3 个公网 STUN，其中 <code>stun.miwifi.com</code>、<code>stun.chat.bilibili.com</code> 是第三方消费级服务，无 SLA、随时可能下线；少于 3 个时 NAT 预测<b>静默关闭</b></td>
+          <td>站点模式优先使用站点自带 STUN（<code>server/stun/server.go</code> 已实现）；公共 STUN 降为兜底。NAT 预测关闭时打 warn 日志，不再静默</td>
+        </tr>
+        <tr>
+          <td class="num">6</td>
+          <td><b>失败原因细化</b></td>
+          <td><code>viewer-presentation.ts:513-524</code> 只有一条终态文案「没有可用的媒体线路」。STUN 不可达 / 打洞失败 / SFU 未开启三种情况对用户完全一样</td>
+          <td>按 <code>routeStatus</code> 的实际失败来源分流三档文案：网络环境限制（建议换网络）/ 站点未启用中继（联系房主）/ 线路耗尽（刷新重试）。同时把三档原因写进日志，便于排查</td>
+        </tr>
+        <tr>
+          <td class="num">7</td>
+          <td><b>外网浏览器跳过本地探测</b></td>
+          <td><code>native/client.ts:146-180</code> 扫描 <code>127.0.0.1:39721..39730</code> 的 2 个端点。外网浏览器也会执行这 20 次请求（快速失败但无意义），部分浏览器还需 Private Network Access 授权弹窗</td>
+          <td>先用 <code>location.hostname</code> 是否是回环/私有地址做短路；非本地地址直接跳过探测。这比 UA 判断更可靠</td>
+        </tr>
+        <tr>
+          <td class="num">8</td>
+          <td><b>首屏减负</b></td>
+          <td>首屏 gzip ≈ 216KB，其中 <code>session</code>（70KB）+ <code>Header</code>（67KB）走 preload。外部用户移动网络下首屏偏慢</td>
+          <td>拆掉 <code>Header</code> 的 preload（非首屏可见），<code>session</code> 改为按需 import。<code>video-codec-preflight</code>（85KB）延迟到真正建立连接前再加载</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>3.4 预期效果</h3>
+  <div class="grid2">
+    <div class="box">
+      <div class="hd">用户可见</div>
+      <ul>
+        <li>鸿蒙端点分享 → 得到固定域名的 https 链接，可直接发给微信/邮件</li>
+        <li>链接在 4G/5G/公司网络/家用宽带下均可打开（走站点 SFU/STUN，不依赖点对点打洞成功）</li>
+        <li>服务重启不再让在线用户集体掉线</li>
+      </ul>
+    </div>
+    <div class="box">
+      <div class="hd">工程侧</div>
+      <ul>
+        <li>子路径部署从「一定 404」变为可用</li>
+        <li>支持多副本横向扩展（密钥不再进程内随机）</li>
+        <li>首屏 gzip 预期从 216KB 降到 ~150KB 量级</li>
+        <li>失败原因可归因，客服不再只能回「换个网络试试」</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>3.5 验收标准</h3>
+  <div class="check">
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>跨网络可达</b>：鸿蒙设备在 4G 热点下发起分享，外部用户在同城电信宽带 + 跨省移动网络各打开一次，均能进入房间并看到画面</div><div class="meas">3/3 网络组合</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>子路径部署</b>：以 <code>https://host/piik</code> 为 base 部署，邀请链接路径正确且能打开（单测 + 手工各一次）</div><div class="meas">单测 + 1 次手工</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>重启不掉线</b>：配置 <code>SITE_ACCESS_SECRET</code> 后重启服务，已登录的 viewer 刷新页面无需重新授权</div><div class="meas">重启后 100% 保持</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>链接过期生效</b>：grant TTL 设为 2 分钟，超时后打开链接得到明确的「邀请已过期」提示，而非 404</div><div class="meas">±5s 内生效</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>失败可归因</b>：人为断掉 STUN / 关掉 SFU / 耗尽候选三种场景，分别命中三档不同文案</div><div class="meas">3/3 场景区分</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>首屏体积</b>：构建产物中首屏 preload 的 gzip 总量下降 ≥ 25%</div><div class="meas">216KB → ≤162KB</div></div>
+  </div>
+
+  <h3>3.6 取舍</h3>
+  <ul class="plain">
+    <li><b>放弃鸿蒙端的「零配置公网分享」。</b>Quick Tunnel 的体验优势是打开即用，但代价是域名不稳定 + 二进制移植成本。改为站点模式后，用户必须准备一个可访问的服务器（或使用现成站点）。<b>这是本方案中唯一需要用户承担额外成本的地方</b>，需要在 UI 上说清楚，而不是假装零成本。</li>
+    <li><b>站点模式意味着媒体经过服务器</b>，服务器带宽与 IP 成为上限，且 <code>MAX_VIEWERS_PER_ROOM</code> 默认 20。P2P 打洞仍会优先尝试（省带宽），但不再作为「唯一指望」。</li>
+    <li><b>grant 加 TTL 会带来「链接自然过期」的困扰</b>：长会议场景需在 TTL 到期前续签。取舍是默认 24h（远长于单次会议），并在 Host 页显示到期时间。</li>
+    <li><b>不做的事</b>：不实现 TURN（项目已显式移除，<code>server/config/config.go:41</code>）；不引入第三方隧道服务；不改造云厂商 SDK。</li>
+  </ul>
+</section>
+
+<!-- ======================= P0-2 声音同步 ======================= -->
+<section id="sync">
+  <h2><span class="tag p0">P0-2</span> 声音同步</h2>
+  <p class="lead">
+    音画对不上不是「调一个偏移参数」能解决的。根因是<b>音频和视频在时间轴上从来就没有共同原点</b>：
+    视频有真实的采集时间戳与 SR 相关，音频的时间戳由 Go 侧的一个 20ms ticker 数出来，SR 还是伪造的。
+  </p>
+
+  <h3>4.1 优化目标</h3>
+  <ul class="plain">
+    <li>单观看者场景：音画偏移稳定在<b>人耳不可察觉区间</b>（|Δ| ≤ 40ms，ITU-R BT.1359 的唇音同步容限是 +45/−125ms）。</li>
+    <li>长时间运行（≥30 分钟）：偏移<b>不随时间累积</b>，即漂移被闭环掉，而不是靠初始对齐撑着。</li>
+    <li>多人场景：不同观看者之间的音画偏移差异<b>可测量、可归因</b>，并限制在可接受范围，而不是「谁网差谁就歪」。</li>
+  </ul>
+
+  <h3>4.2 根因定位（三层断裂）</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:14%">层</th><th style="width:28%">断裂点</th><th style="width:58%">证据与后果</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="nowrap"><b>第一层<br>时间基</b></td>
+          <td>视频与音频锚点不同源</td>
+          <td>视频 PTS 来自 <code>AcquireVideoBuffer</code> 的纳秒戳（<code>screen_capture.cpp:1215-1218</code>），但进 RTP 时被 <code>encoded_source.go:97</code> 用 <code>anchorTime = time.Now()</code> 重新锚定（<code>source.go:114</code>）；音频时间戳则完全由 <code>audio_mix.go:227</code> 的 ticker 计数决定，与采集时刻无映射。<b>两者没有公共原点，任何「对齐」都无从谈起。</b></td>
+        </tr>
+        <tr>
+          <td class="nowrap"><b>第二层<br>SR 通路</b></td>
+          <td>视频有 SR，音频 SR 是假的</td>
+          <td>视频 SR 走真实透传（<code>receiver.go:441-447</code>）；音频被 <code>audio_output.go:69</code> 显式 <code>DisableSenderReportPassThrough: true</code>，SR 由 Pion 按「发送墙钟」重新生成（<code>report/sender_stream.go:60-77</code>），而接收端 <code>receiver.go:441</code> 的音频分支<b>是空的</b>。<b>接收端即使想做唇音同步，也拿不到可比的 NTP 基准。</b></td>
+        </tr>
+        <tr>
+          <td class="nowrap"><b>第三层<br>漂移</b></td>
+          <td>无任何长期补偿</td>
+          <td>代码里对此有明确声明：<code>audio_mix.go:34-36</code> 注释「It does not claim to eliminate long-term drift between hardware clocks」。音频时间轴跟 Go ticker（系统时钟），音频硬件跑 48kHz 晶振，两者典型偏差几十到几百 ppm，<b>每分钟可累积数毫秒，半小时量级就超过容限</b>。没有任何重采样、补帧或时钟校准。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="call ok">
+    <p><b>关键发现：平台侧有现成的解法。</b>经查 OpenHarmony API 26 SDK，<code>OH_AudioCapturer_GetTimestamp(capturer, CLOCK_MONOTONIC, &amp;framePosition, &amp;timestamp)</code> 真实存在（<code>native_audiocapturer.h:279-281</code>，since API 10），返回<b>纳秒级、CLOCK_MONOTONIC 的采集时刻</b>。这意味着音频可以像视频一样，每一帧都带上真实采集时间戳，从而与视频锚定到同一个单调时钟。这直接消掉了第一层与第三层断裂。</p>
+  </div>
+
+  <h3>4.3 具体优化点</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr><th style="width:3%">#</th><th style="width:23%">优化点</th><th style="width:32%">现状</th><th style="width:42%">改法</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="num">1</td>
+          <td><b>音频采集带真实时间戳</b><br><span class="pill info">治本</span></td>
+          <td><code>audio_capture.cpp:76-87</code> 的 <code>OnRead</code> 只传数据，不带时刻；Go 侧 <code>capture.go:376-385</code> 把 <code>Duration</code> 写死 20ms，时刻靠 ticker 推</td>
+          <td>在 <code>OnRead</code> 中调用 <code>OH_AudioCapturer_GetTimestamp(CLOCK_MONOTONIC)</code>，把 <code>framePosition</code> 与 <code>timestamp</code> 一并过桥（复用 <code>PiikAudio</code> 的参数位或新增 <code>PiikAudioAt</code>）。Go 侧用 <code>timestamp</code> 作为该帧 PTS 基准，ticker 只负责节奏、不再负责时间轴</td>
+        </tr>
+        <tr>
+          <td class="num">2</td>
+          <td><b>打开音频 SR 真实透传</b><br><span class="pill info">治本</span></td>
+          <td><code>audio_output.go:69</code> 硬编码 <code>DisableSenderReportPassThrough: true</code></td>
+          <td>给 <code>AudioSource</code> 补上与 <code>EncodedSource</code> 同构的 <code>SetCorrelation{RtpTimestamp, NtpTimestamp, At}</code>（参照 <code>encoded_source.go:127-131</code>），写入每个 sample 时更新，然后关闭 Disable 开关。这样 SR 的 NTP 来自<b>真实音频时钟</b>而非发送墙钟</td>
+        </tr>
+        <tr>
+          <td class="num">3</td>
+          <td><b>接收端补音频 SR 分支</b></td>
+          <td><code>receiver.go:441-447</code> 只有 <code>Kind()==Video</code> 分支，音频 SR 被直接丢弃</td>
+          <td>按 track.SSRC 匹配后对音频也调 <code>source.SenderReport(report)</code>。这是 1 处 if 的改动，但它是接收端能对齐的前提</td>
+        </tr>
+        <tr>
+          <td class="num">4</td>
+          <td><b>漂移闭环（丢/补一帧）</b></td>
+          <td>无任何机制；<code>audioInputDepth=2</code> 只约束抖动不约束漂移</td>
+          <td>用 <code>GetTimestamp</code> 给出的硬件时刻与 Go ticker 的期望时刻做差：偏差累积 &gt; 20ms 时丢一帧（队列变深则丢最旧），&lt; −20ms 时补一帧静音。<b>不做重采样</b>——重采样会引入音质损失与额外 CPU，而丢补一帧的听感代价远小于音画不同步</td>
+        </tr>
+        <tr>
+          <td class="num">5</td>
+          <td><b>度量落地</b></td>
+          <td><code>audioVideoPlayoutDeltaMs</code> 已由浏览器算出（<code>webrtc/stats.ts:1049-1055</code>），但只进 UI 显示（<code>Metrics.tsx:168</code>），无存储、无告警、无回写</td>
+          <td>把该值纳入 <code>viewer-quality-evidence.ts</code> 的质量证据，服务端按窗口聚合；|Δ| &gt; 80ms 时在日志与质量面板标记。这是<b>唯一能证明「同步变好了」的客观指标</b></td>
+        </tr>
+        <tr>
+          <td class="num">6</td>
+          <td><b>多人：中继跳数纳入预算</b></td>
+          <td><code>server/route/candidates.go:357-365</code> 的 <code>depth()</code> 只用于选拓扑与防环，不参与延迟预算；志愿中继每跳都有自己的 pacer 队列</td>
+          <td>候选排序时把 depth 作为次级权重（同分优先浅层）；relay 重组超时从 1000ms 降到 300ms（见 P1-3 第 4 项），避免低档观看者被单点拖慢 1 秒</td>
+        </tr>
+        <tr>
+          <td class="num">7</td>
+          <td><b>验证既有改动</b></td>
+          <td>上一轮改了 <code>SetFrameSizeInCallback(960)</code> + <code>audioInputDepth 4→2</code>，但 Go 侧单测在本机跑不了（沙箱签名限制），仅做了 vet</td>
+          <td>用 C++ 侧离线测试 + 真机音频时长对齐验证；补一个可离线运行的 Go 断言（改成纯函数后由 C++ 测试驱动，或改为 <code>go vet</code> + 人工核对表）</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>4.4 预期效果</h3>
+  <ul class="plain">
+    <li><b>初始对齐</b>：从「结构性落后 60–100ms」降到「|Δ| ≤ 40ms」。依据：上一轮已把音频采集块从 120ms 降到 20ms、FIFO 从 4 降到 2，剩余偏差主要来自时间基缺失。</li>
+    <li><b>长期稳定</b>：30 分钟内偏移不单调增长。当前无补偿时，按 100ppm 估算半小时可累积约 180ms，肉眼可辨。</li>
+    <li><b>多人可诊断</b>：每个观看者的 Δ 值可查，而不是只能听用户说「声音不对」。</li>
+  </ul>
+
+  <h3>4.5 验收标准</h3>
+  <div class="check">
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>单观看者初始偏移</b>：播放已知音画同步测试源（拍手 / 打板），连续 10 次测量 |Δ| ≤ 40ms</div><div class="meas">P95 ≤ 40ms</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>长时间不漂移</b>：连续播放 30 分钟，第 1 分钟与第 30 分钟的 Δ 差值 ≤ 15ms</div><div class="meas">Δ差 ≤ 15ms</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>SR 真实性</b>：抓包确认音频 SR 的 NTP 与 <code>GetTimestamp</code> 给出的采集时刻一致（误差 &lt; 10ms），不再是发送墙钟</div><div class="meas">抓包比对</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>多人一致性</b>：3 个观看者（1 直连 + 2 经中继）同时观看，两两 Δ 之差 ≤ 60ms</div><div class="meas">max−min ≤ 60ms</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>丢补不刺耳</b>：人为制造 30 分钟漂移场景，漂移补偿不产生可闻的爆音/断续（主观盲听 + 波形检查无突变）</div><div class="meas">无爆音</div></div>
+  </div>
+
+  <h3>4.6 取舍</h3>
+  <ul class="plain">
+    <li><b>补帧用静音而非拉伸</b>：会损失极少量音频内容（每补偿一次丢/补 20ms），但避免了重采样的音质损失与 CPU 开销。对屏幕共享场景（主要是人声与环境音）足够。</li>
+    <li><b>打开 SR 透传依赖 Pion 的正确行为</b>：需要确认 <code>TrackLocalStaticSample</code> 在关闭 Disable 后确实使用我们写入的 correlation 而非自行合成。这一条<b>需要实测验证</b>，若 Pion 内部仍覆盖，则改为自建 SR 生成器（工作量增加约 1 天）。</li>
+    <li><b>不追求「零延迟」</b>：抖动缓冲与低延迟是直接对立的。Δ 的容限取 40ms 而非 0，就是为了给网络抖动留余量。</li>
+    <li><b>不做多路混流</b>：当前拓扑是「一分享者 → 多观看者」，不存在多方同时说话的场景，因此不需要混音对齐。</li>
+  </ul>
+</section>
+
+<!-- ======================= P1-3 延迟 ======================= -->
+<section id="latency">
+  <h2><span class="tag p1">P1-3</span> 延迟</h2>
+  <p class="lead">
+    延迟问题不是「某一段特别慢」，而是<b>五六处缓冲各自累加</b>，且每处都是「满了才处理」的容量上限，没有反馈让它们保持浅。
+    最狠的一处是 Go 桥接的 8 帧通道：单它就占了 267ms 的潜在积压。
+  </p>
+
+  <h3>5.1 优化目标</h3>
+  <ul class="plain">
+    <li><b>端到端单程</b>（采集 → 对方渲染）在同城/同网环境下进入 <b>≤ 200ms</b>，弱势网络 ≤ 350ms。</li>
+    <li><b>操作跟手</b>：本地拖动窗口 → 远端画面变化，主观「跟手」，可测延迟 ≤ 250ms。</li>
+    <li><b>页面响应</b>：点击按钮到界面有反馈 ≤ 100ms，不出现「点了没反应」。</li>
+  </ul>
+
+  <h3>5.2 具体优化点</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr><th style="width:3%">#</th><th style="width:22%">环节</th><th style="width:16%">当前</th><th style="width:20%">目标</th><th style="width:39%">改法</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="num">1</td>
+          <td><b>桥接帧通道</b><br><span class="pill bad">最大单项</span></td>
+          <td class="num">8 帧<br>≈267ms</td>
+          <td class="num">2 帧<br>≈67ms</td>
+          <td><code>mobile/bridge/capture.go:67</code> 的 <code>make(chan Frame, 8)</code> 改为 2。视频帧是「最新即最优」，深度 &gt;2 只会积累陈旧画面。同处 <code>kQueueDepth=1</code> 已改（<code>video_encoder.cpp:278</code>），此为其上游对应项</td>
+        </tr>
+        <tr>
+          <td class="num">2</td>
+          <td><b>编码器取帧等待</b></td>
+          <td class="num">40ms</td>
+          <td class="num">16ms</td>
+          <td><code>video_encoder.cpp:377-379</code> 的 <code>wait_for(40ms)</code> 大于帧间隔 33ms，导致「总是等到下一帧」，固定多 1 帧延迟。改为 <code>帧间隔/2</code>，拿不到就推重复帧（已有 <code>g_lastNv12</code> 机制）</td>
+        </tr>
+        <tr>
+          <td class="num">3</td>
+          <td><b>采集忙等</b></td>
+          <td class="num">4ms 轮询</td>
+          <td class="num">事件驱动</td>
+          <td><code>screen_capture.cpp:1087,1100</code> 的 <code>sleep_for(4ms)</code> 是纯空转（30fps 下每秒约 250 次）。改为 <code>AcquireVideoBuffer</code> 返回空时用条件变量等待，或把休眠改为「剩余帧间隔时间」而非固定 4ms</td>
+        </tr>
+        <tr>
+          <td class="num">4</td>
+          <td><b>中继重组超时</b></td>
+          <td class="num">1000ms</td>
+          <td class="num">300ms</td>
+          <td><code>mediaedge/relay_input.go:118-125</code> 丢包后需 1 秒 RTP 推进才 <code>ForcePop</code>。降到 300ms。注意：<b>不能再低</b>，因为丢掉参考帧会「静默污染解码器」（<code>relay_derivation.go:189-196</code> 的注释已明确指出）</td>
+        </tr>
+        <tr>
+          <td class="num">5</td>
+          <td><b>Pacer 队列</b></td>
+          <td class="num">200ms 上限</td>
+          <td class="num">80ms</td>
+          <td><code>media/forwarding/transport.go:516</code> 的 <code>NewPacerLeakyBucket(3ms, bitrate*1.5, 200ms)</code>。上限降到 80ms。取舍：拥塞时更早丢帧而非排队，画质略降但延迟不炸</td>
+        </tr>
+        <tr>
+          <td class="num">6</td>
+          <td><b>打洞并发化</b></td>
+          <td class="num">8×100ms 串行<br>≈800ms</td>
+          <td class="num">并行 200ms</td>
+          <td><code>punch_sockets.go:120-137</code> 的 8 轮探测改为并发发出（受 <code>64 请求</code> 上限约束，不会超）。仅影响首连，不影响稳态延迟</td>
+        </tr>
+        <tr>
+          <td class="num">7</td>
+          <td><b>UI 线程阻塞</b></td>
+          <td class="num">同步调用</td>
+          <td class="num">&lt;16ms</td>
+          <td><code>Index.ets:326-331</code> 在 <code>aboutToAppear</code> 里同步调 <code>PiikBridge.start()</code>（含 JSON 序列化 + Go 侧握手），挡住首帧。改为异步 + 加载态；<code>EntryAbility.ets:60</code> 的 <code>setWindowLayoutFullScreen</code> 移到 <code>loadContent</code> <b>之前</b>，避免布局后改尺寸导致二次布局</td>
+        </tr>
+        <tr>
+          <td class="num">8</td>
+          <td><b>端到端埋点</b><br><span class="pill info">前置</span></td>
+          <td class="num">无</td>
+          <td class="num">5 段可测</td>
+          <td>在采集时刻 / 编码出帧 / RTP 发出 / 接收解码 / 渲染各打一个 <code>CLOCK_MONOTONIC</code> 时间戳，随帧携带或旁路上报。<b>这是所有延迟优化的前提</b>，先做这个再动参数</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>5.3 预期效果</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>环节</th><th>当前（理论上限）</th><th>优化后</th><th>节省</th></tr></thead>
+      <tbody>
+        <tr><td>桥接帧通道</td><td class="num">267ms</td><td class="num">67ms</td><td class="num"><b>−200ms</b></td></tr>
+        <tr><td>编码器等待</td><td class="num">40ms</td><td class="num">16ms</td><td class="num">−24ms</td></tr>
+        <tr><td>Pacer 队列</td><td class="num">200ms</td><td class="num">80ms</td><td class="num">−120ms（拥塞时）</td></tr>
+        <tr><td>中继重组</td><td class="num">1000ms</td><td class="num">300ms</td><td class="num">−700ms（丢包时）</td></tr>
+        <tr><td>打洞首连</td><td class="num">800ms</td><td class="num">200ms</td><td class="num">−600ms（仅首连）</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="call warn">
+    <p><b>这些是「上限收窄」而非「实际节省」。</b>稳态下通道通常不满、Pacer 通常不积压。<b>真实收益必须靠 5.2 第 8 项的埋点来证实</b>，本方案不对「端到端降低 X ms」打包票。</p>
+  </div>
+
+  <h3>5.4 验收标准</h3>
+  <div class="check">
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>埋点齐全</b>：5 段耗时各有独立指标，能导出一次 10 分钟会话的 P50/P95 分布</div><div class="meas">5/5 段可测</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>同网端到端</b>：局域网内 P95 单程 ≤ 200ms（1080p30，静态桌面 + 拖动两种负载）</div><div class="meas">P95 ≤ 200ms</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>无积压</b>：连续运行 10 分钟，桥接通道与编码队列的平均占用 ≤ 1 帧</div><div class="meas">均值 ≤ 1 帧</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>不丢帧退化</b>：改动后帧率不低于基线（30fps 目标下实测 ≥ 28fps）</div><div class="meas">≥ 28fps</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>点击响应</b>：冷启动到可交互 ≤ 1.5s；按钮点击到视觉反馈 ≤ 100ms</div><div class="meas">≤ 100ms</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>丢包不卡死</b>：人为 5% 丢包下，中继重组触发 <code>ForcePop</code> 后画面恢复 ≤ 400ms</div><div class="meas">≤ 400ms</div></div>
+  </div>
+
+  <h3>5.5 取舍</h3>
+  <ul class="plain">
+    <li><b>收窄通道换抖动敏感性。</b>通道从 8 帧降到 2 帧后，网络抖动更容易造成瞬时顿挫。取舍是「宁可顿一下，不要一直慢两帧」——屏幕共享场景下延迟比平滑更重要。</li>
+    <li><b>Pacer 上限降低会在拥塞时更早丢帧</b>，表现为画质短时下降。这是 WebRTC 的标准取舍（延迟优先于清晰度）。</li>
+    <li><b>中继重组 300ms 是硬下限</b>：再低会丢参考帧导致花屏（与已修复的花屏问题正面冲突），因此不追求更激进的数值。</li>
+    <li><b>不做的事</b>：不改编码器为硬件 surface 输入（会牵动已稳定的 stride 对齐逻辑）；不做 FEC（增加带宽且与低延迟目标冲突）。</li>
+  </ul>
+</section>
+
+<!-- ======================= P1-4 移动端体验 ======================= -->
+<section id="mobile">
+  <h2><span class="tag p1">P1-4</span> 移动端体验</h2>
+  <p class="lead">
+    单页面 2,636 行、52 个 <code>@State</code>、4 个定时器、19 个 <code>onClick</code> 全是 <code>Text</code> 冒充按钮——
+    这是「能跑」和「好用」之间的差距，而且这些改造与设置、日志模块在同一个文件里，必须合并设计。
+  </p>
+
+  <h3>6.1 优化目标</h3>
+  <ul class="plain">
+    <li><b>小屏不挤</b>：360vp 宽度下所有内容可读、不溢出、不横向滚动。</li>
+    <li><b>触控不误点</b>：所有可点元素 ≥ 48×48vp，有按下态，有语义标签。</li>
+    <li><b>键盘不遮挡</b>：输入框获得焦点时自动避让，回车可直接提交。</li>
+    <li><b>重绘不浪费</b>：静态界面下每秒 0 次无效重绘（当前 1000ms 定时器无条件写 6 个 <code>@State</code>）。</li>
+  </ul>
+
+  <h3>6.2 具体优化点</h3>
+
+  <h4>A. 布局适配</h4>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:3%">#</th><th style="width:24%">优化点</th><th style="width:34%">现状</th><th style="width:39%">改法</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td><b>引入断点</b></td><td>全工程无 <code>mediaquery</code> / <code>GridRow</code> / 断点常量，所有容器宽度 <code>'100%'</code>（59 处），面板高度写死百分比（<code>'78%'</code>/<code>'68%'</code>/<code>'62%'</code>/<code>'72%'</code>）</td><td>用 <code>@ohos.mediaquery</code> 监听 <code>(min-width: 600vp)</code> 与 <code>(min-width: 840vp)</code>，定义 sm/md/lg 三档。<code>md</code> 以上面板改侧边抽屉（固定宽度 360vp）而非底部弹层；<code>lg</code> 下内容区最大宽度约束到 960vp 居中</td></tr>
+        <tr><td class="num">2</td><td><b>尺寸令牌化</b></td><td>约 84 处魔法数字，其中字号 8 种散落 60 处；<code>PiikTheme.FONT</code> 定义了但 0 次使用</td><td>在 <code>PiikTheme.ets</code> 补 <code>FONT_S/M/L/XL</code> 与 <code>TOUCH_MIN</code> 常量，替换全部裸数字。这既是可维护性，也是分层适配的基础（大屏字号可整体放大一档）</td></tr>
+        <tr><td class="num">3</td><td><b>横竖屏</b></td><td><code>module.json5</code> 无 <code>orientation</code>；<code>measureInsets()</code> 只在 <code>aboutToAppear</code> 与 READY 时测一次，旋转后 <code>bottomInset</code>/<code>windowWidth</code> 全部失真</td><td>声明 <code>orientation: "auto_rotation_restricted"</code>；用 <code>window.on('windowSizeChange')</code> 替代一次性测量，旋转/分屏/折叠展开都能重算。删掉从未使用的 <code>topInset</code> 死状态</td></tr>
+        <tr><td class="num">4</td><td><b>安全区</b></td><td>只有 <code>expandSafeArea([SYSTEM],[TOP,BOTTOM])</code> + 手工 <code>bottomInset</code> 色块；未处理键盘</td><td>补 <code>SafeAreaType.KEYBOARD</code>；底部色块改为在 <code>2in1</code> 下不渲染（当前 <code>EntryAbility</code> 已按设备类型跳过系统栏，但页面侧无条件插入）</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>B. 触控交互</h4>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:3%">#</th><th style="width:24%">优化点</th><th style="width:34%">现状</th><th style="width:39%">改法</th></tr></thead>
+      <tbody>
+        <tr><td class="num">5</td><td><b>48vp 触控区</b></td><td>19 个点击目标中 ≥10 个仅 21–24vp（<code>StripAction</code>、<code>LevelChip</code>、日志面板三个按钮、自检面板两个、预览面板两个）</td><td>统一到 <code>TOUCH_MIN = 48</code>。视觉尺寸可以小，但用 <code>.responseRegion()</code> 扩大热区，避免视觉上过重</td></tr>
+        <tr><td class="num">6</td><td><b>按下态与语义</b></td><td>全部 <code>Text</code> + <code>onClick</code>，无 <code>Button</code>、无 <code>stateStyles</code>、无 <code>accessibilityText</code></td><td><code>PillButton</code> 加 <code>.stateStyles({pressed, normal})</code> 提供按下反馈；补 <code>.accessibilityText()</code> 与 <code>.accessibilityLevel()</code> 供读屏；<code>2in1</code> 上加 <code>.hoverEffect()</code></td></tr>
+        <tr><td class="num">7</td><td><b>键盘避让与回车</b></td><td>2 个 <code>TextInput</code>，无 <code>onSubmit</code>、无 <code>keyboardAvoidMode</code>；站点输入框必须点按钮才能提交</td><td>加 <code>.onSubmit()</code>（站点框直接触发 <code>applySite</code>，日志框收键盘）；<code>expandSafeArea([KEYBOARD])</code>；面板高度在键盘弹起时按可用高度重算</td></tr>
+        <tr><td class="num">8</td><td><b>日志可复制</b></td><td>日志文本不可选中（<code>selectable</code> 零命中），无复制/导出；只能靠 <code>hdc file recv</code> 取文件</td><td>长按单条复制该条原文；面板顶部加「复制全部」与「导出」，导出走 <code>pasteboard</code> 或沙箱 Downloads</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h4>C. 加载与重绘</h4>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:3%">#</th><th style="width:24%">优化点</th><th style="width:34%">现状</th><th style="width:39%">改法</th></tr></thead>
+      <tbody>
+        <tr><td class="num">9</td><td><b>定时器按需</b></td><td>1000ms 诊断定时器<b>常驻</b>且无条件写 6 个 <code>@State</code>（<code>Index.ets:665-672</code>）；200ms 选择器定时器常驻，即使无会话也在跨语言调用</td><td>诊断定时器仅在打开任一诊断面板时启动；每项赋值前做 <code>!==</code> 比较（<code>diagnostic</code> 已有此保护，其余 6 项没有）；选择器改为事件驱动或降到 1000ms</td></tr>
+        <tr><td class="num">10</td><td><b>预览帧合并</b></td><td><code>tickPreview</code> 120ms 无条件写 4 个 <code>@State</code>（含 <code>PixelMap</code> 引用替换，强制 <code>Image</code> 重传纹理）；<code>setTimeout(900)</code> 释放上一帧，最多积压 7 个未释放 <code>PixelMap</code></td><td>把 4 个状态合并为一个对象一次性赋值；<code>PixelMap</code> 释放改为「上一帧真正被替换后立即释放」而非固定 900ms 延迟；预览帧率降到 10fps 足够</td></tr>
+        <tr><td class="num">11</td><td><b>列表虚拟化</b></td><td><code>ForEach</code> 全量渲染（日志 200 条、自检项），无 <code>LazyForEach</code>、无 <code>cachedCount</code></td><td>日志列表改 <code>LazyForEach</code> + 自定义 <code>IDataSource</code>，<code>cachedCount(10)</code>；日志行抽成 <code>@Reusable</code> 组件</td></tr>
+        <tr><td class="num">12</td><td><b>拆组件</b></td><td>2,636 行单 <code>struct</code>，11 个 <code>@Builder</code> 全部按值传参（不建立更新关系），任一 <code>@State</code> 变化全页参与比对</td><td>拆为 <code>SettingsPanel</code> / <code>LogPanel</code> / <code>PreviewPanel</code> / <code>CheckPanel</code> / <code>StatusStrip</code> 五个独立 <code>@Component</code>，面板用 <code>@Link</code> 或回调通信，避免全页重建</td></tr>
+        <tr><td class="num">13</td><td><b>加载态</b></td><td><code>Web</code> 未注册 <code>onProgressChange</code>；<code>webLoaded</code> 被写 7 次但 <code>build()</code> 从未读取；无骨架屏</td><td>注册 <code>onProgressChange</code> 显示进度百分比；<code>webLoaded</code> 接入 UI 分支（加载完成才隐藏骨架）；补骨架屏替代纯 <code>LoadingProgress</code></td></tr>
+        <tr><td class="num">14</td><td><b>状态反馈</b></td><td>无 toast / dialog（<code>promptAction</code> 零命中），所有反馈是常驻文本且无自动清除；<code>showSiteError</code> 只在下次输入时清空</td><td>引入 <code>promptAction.showToast</code> 做瞬时反馈（复制成功、连接失败、授权拒绝）；常驻文本支持超时自动清除（5s）</td></tr>
+        <tr><td class="num">15</td><td><b>状态点响应式</b></td><td><code>statusDotColor()</code> 在 build 期调 <code>PiikBridge.state()</code>（同步跨语言），不是响应式的——状态从 2 变 3 时若 <code>diagnostic</code> 未变则颜色不更新</td><td>把 <code>state</code> 纳入 <code>@State</code>，由诊断定时器统一刷新，颜色派生自该状态</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>6.3 预期效果</h3>
+  <ul class="plain">
+    <li><b>重绘</b>：静态界面从「每秒 1 次全页重绘 + 6 次无条件赋值」降到「每秒 0 次」；预览开启时从 8Hz 全页重绘降到「仅预览区域」。日志过滤从每次重绘 9×200 次比较降到「仅数据变化时算一次」。</li>
+    <li><b>触控</b>：全部点击目标达 48vp，误点率显著下降；有按下态后「点到了没有」不再靠猜。</li>
+    <li><b>加载</b>：冷启动 <code>PiikBridge.start</code> 移出 UI 线程后，首帧不再被阻塞；有进度与骨架后，等待感下降。</li>
+  </ul>
+
+  <h3>6.4 验收标准</h3>
+  <div class="check">
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>小屏不溢出</b>：360×640vp（模拟小屏）下所有面板完整可用，无横向滚动、无文本截断</div><div class="meas">360vp 无溢出</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>大屏不拉伸</b>：平板横屏 + 2in1 任意缩放窗口，内容区 ≤ 960vp 居中，面板为侧边抽屉</div><div class="meas">3 种设备</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>触控尺寸</b>：逐一测量 19 个点击目标，全部 ≥ 48×48vp</div><div class="meas">19/19</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>键盘不遮挡</b>：小屏下点开任一个输入框，输入框与提交按钮均可见可点</div><div class="meas">2/2 输入框</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>旋转可用</b>：运行中旋转 4 次，安全区与内容宽度正确，无黑边、无错位</div><div class="meas">4/4 次</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>空闲零重绘</b>：静态界面静置 60s，DevEco Profiler 中 ArkTS 帧回调接近 0</div><div class="meas">≈0 次/秒</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>触感关闭不退化</b>：<code>2in1</code> 上无触觉反馈时，所有状态变化有视觉替代</div><div class="meas">无退化</div></div>
+  </div>
+
+  <h3>6.5 取舍</h3>
+  <ul class="plain">
+    <li><b>拆组件会增加文件数与跨文件状态传递成本</b>，短期内改一个逻辑要动两三个文件。取舍是「用可维护性换单文件改动的便利」，因为 2,636 行已到编辑与审查的极限。</li>
+    <li><b>底部弹层改侧边抽屉</b>在手机上体验更好（不遮挡画面），但需要额外的手势关闭逻辑，且与现有 <code>Stack</code> 叠放顺序（<code>log→check→preview→settings</code>，无 <code>zIndex</code>）冲突，需一并重排。</li>
+    <li><b>预览降到 10fps</b>：本机预览只是「确认窗口选对了」，不需要 8fps 以上的流畅度。<b>如果用户希望预览更流畅，可保持 120ms 但用对象合并降低重绘成本。</b></li>
+    <li><b>不做的事</b>：不引入第三方 UI 库；不做深浅色主题自动切换（当前只有深色一套，属于新需求而非优化）。</li>
+  </ul>
+</section>
+
+<!-- ======================= P2-5 设置 ======================= -->
+<section id="settings">
+  <h2><span class="tag p2">P2-5</span> 设置模块</h2>
+  <p class="lead">
+    当前「设置」面板里只有 2 个真实设置项，其中 1 个是<b>死代码</b>（写入口从未被调用）；
+    其余空间被 3 行只读连接信息与 6 行每秒刷新的诊断数据占据。它更像「状态面板」而不是设置。
+  </p>
+
+  <h3>7.1 优化目标</h3>
+  <ul class="plain">
+    <li>设置项<b>可发现</b>：按「连接 / 画质 / 音频 / 诊断」分组，一眼能找到要改的东西。</li>
+    <li>设置<b>真实可用</b>：没有死代码，改了立即生效，失败有明确提示。</li>
+    <li>诊断信息<b>不干扰</b>：只读诊断从设置里移出，进入独立的诊断面板。</li>
+  </ul>
+
+  <h3>7.2 具体优化点</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:3%">#</th><th style="width:24%">优化点</th><th style="width:32%">现状</th><th style="width:41%">改法</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td><b>接通或删除死代码</b></td><td><code>PiikSettings.writeRoomMode()</code>（<code>PiikSettings.ets:57-67</code>）全工程 0 调用点；<code>roomMode</code> 永远返回默认 <code>'local'</code></td><td>按 P0-1 的结论：鸿蒙端外网分享走站点模式，<code>link</code> 下架。因此<b>删除 <code>roomMode</code> 相关代码</b>，改为单一的「分享方式：本机 / 站点」选择，落到 <code>site</code> 键上</td></tr>
+        <tr><td class="num">2</td><td><b>分组与层级</b></td><td>面板内无分组标题层级，只有裸 <code>Text</code>（<code>Index.ets:1669,1719</code>）；只读诊断与可编辑项混在同一 <code>Scroll</code></td><td>四组：<b>连接</b>（站点地址、分享方式）/ <b>画质</b>（码率上限、帧率）/ <b>音频</b>（麦克风、系统声音、音量）/ <b>高级</b>（日志级别、重置）。诊断整体迁出</td></tr>
+        <tr><td class="num">3</td><td><b>新增可用设置项</b></td><td>仅 <code>site</code> + <code>roomMode</code> 两项</td><td>新增：码率上限（4/8/12 Mbps，需 P1-3 的动态码率支持）、帧率上限（15/30）、麦克风开关、系统声音开关、日志级别（info/debug）。<b>每项都必须真正生效</b>，不做「摆设开关」</td></tr>
+        <tr><td class="num">4</td><td><b>诊断面板独立</b></td><td>6 个 <code>DiagRow</code> 在设置里每秒刷新，导致整个设置面板参与重绘</td><td>迁到独立「诊断」面板（已有自检面板可复用），按需打开、按需刷新</td></tr>
+        <tr><td class="num">5</td><td><b>持久化与响应式</b></td><td><code>preferences</code> 同步读写，无 <code>AppStorage</code>；设置只在启动与打开面板时点读，面板与主界面无响应式共享</td><td>用 <code>PersistentStorage</code> + <code>AppStorage</code> 承载设置，主界面用 <code>@StorageLink</code> 消费。改设置即时生效，无需重启</td></tr>
+        <tr><td class="num">6</td><td><b>校验与反馈</b></td><td><code>applySite</code> 只校验 scheme/host 形态（<code>Index.ets:1863-1877</code>），不识别端口非法、IDN、超长；错误只在一行文本里</td><td>补端口范围、长度上限、连续点号等校验；错误用 toast + 行内提示双通道；提交前做一次可达性探测（HEAD 请求，2s 超时）</td></tr>
+        <tr><td class="num">7</td><td><b>重置入口</b></td><td>无「恢复默认」/「清空全部设置」</td><td>高级组底部加「恢复默认设置」，二次确认后清空 <code>preferences</code> 并重启运行时</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>7.3 预期效果与验收</h3>
+  <div class="grid2">
+    <div class="box">
+      <div class="hd">预期效果</div>
+      <ul>
+        <li>设置项从 2 个（含 1 个死的）增加到 8 个，全部真实生效</li>
+        <li>设置面板重绘频率从「每秒 1 次（诊断刷新连带）」降到「仅用户操作时」</li>
+        <li>改设置有即时视觉反馈，不再只有一行文本</li>
+      </ul>
+    </div>
+    <div class="box">
+      <div class="hd">验收标准</div>
+      <ul>
+        <li>8 个设置项逐一改动 → 重启应用 → 值保持（8/8）</li>
+        <li>每个设置项改动后不重启即生效，且效果可观测</li>
+        <li>非法输入（端口 99999 / 超长域名）在提交前被拦下并有明确提示</li>
+        <li>「恢复默认」后所有项回到初始值</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>7.4 取舍</h3>
+  <ul class="plain">
+    <li><b>删掉 <code>roomMode</code> 而不是接通它</b>，是因为 P0-1 的结论就是不在鸿蒙上做隧道。如果后续真的移植了 cloudflared，这个开关要重新加回来——这是<b>有意承担的技术债</b>，记录在案。</li>
+    <li><b>码率上限设置依赖 P1-3 的动态码率能力</b>（<code>OH_VideoEncoder_SetParameter</code> 已确认存在但未验证实际生效）。若验证失败，该项降级为「重启后生效」并在 UI 注明。</li>
+    <li><b>设置项变多会增加测试矩阵</b>：8 项 × 3 设备类型 = 24 种组合。取舍是只对「影响连接」的项做全组合测试，画质/音频项做抽样。</li>
+  </ul>
+</section>
+
+<!-- ======================= P2-6 日志 ======================= -->
+<section id="logs">
+  <h2><span class="tag p2">P2-6</span> 日志模块</h2>
+  <p class="lead">
+    当前日志面板的数据来源<b>不是事件流</b>，而是每 1.5 秒读取 <code>client.log</code> 尾部 64KB 再全量重解析。
+    ArkTS 侧那个接收 LOG 事件的分支永远收不到数据——native 层直接把事件拦下只打 hilog 了。
+  </p>
+
+  <h3>8.1 优化目标</h3>
+  <ul class="plain">
+    <li>日志<b>接近实时</b>：新日志出现在面板上的延迟 ≤ 300ms（当前最坏 1.5s + 文件缓冲）。</li>
+    <li>日志<b>可带走</b>：能复制单条、复制全部、导出文件，不再依赖 <code>hdc</code>。</li>
+    <li>日志<b>不拖慢应用</b>：面板打开时的重绘开销与日志量脱钩。</li>
+  </ul>
+
+  <h3>8.2 具体优化点</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:3%">#</th><th style="width:23%">优化点</th><th style="width:33%">现状</th><th style="width:41%">改法</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td><b>数据通路重构</b><br><span class="pill info">核心</span></td><td><code>napi_init.cpp:259-264</code> 对 <code>kEventLog</code> 只 <code>PrintLogRecord</code> 后 <code>return</code>，不 <code>ForwardToJs</code>；<code>Index.ets:1226-1236</code> 的 LOG 分支是<b>不可达死代码</b></td><td>不改成「每条日志唤醒 ArkTS 线程」（那样会把日志量压到 UI 队列上，native 的注释已说明这个顾虑是对的）。改为 <b>native 侧环形缓冲</b>：日志写入时携带自增 <code>seq</code>，ArkTS 按 <code>seq</code> 增量拉取（<code>logSince(seq)</code>），每次只拿新增部分</td></tr>
+        <tr><td class="num">2</td><td><b>去掉 64KB 全量重解析</b></td><td><code>playLogTail</code> 每次 <code>split('\n')</code> 全量 + 逐行 <code>JSON.parse</code> + 拼 <code>detail</code>，1.5s 一次</td><td>配合增量化：首次全量、之后只解析新增行。解析逻辑改到 native 侧（C++ 已有 JSON 处理路径），ArkTS 只接收结构化数组</td></tr>
+        <tr><td class="num">3</td><td><b>过滤开销缓存</b></td><td>每次 build 中 <code>visibleLogs()</code> 至少执行 2 次（<code>1400</code>、<code>1465</code>），<code>logCount()</code> 6 次，滚动时 <code>onScrollIndex</code> 再 1 次；合计约 9×200 次比较</td><td>把过滤结果与计数缓存在 <code>@State</code>，仅在 <code>logRecords</code> / <code>logQuery</code> / <code>logFilter</code> 变化时重算。滚动回调中不调用 <code>visibleLogs()</code>（改用已缓存的长度）</td></tr>
+        <tr><td class="num">4</td><td><b>key 去掉全文</b></td><td><code>Index.ets:1444</code> 的 keyGenerator 用 <code>`${index}-${record.raw}`</code>，key 含整行原文，每次刷新 key 集合全变 → 200 个 <code>ListItem</code> 全量重建</td><td>改用稳定的 <code>record.seq</code> 作为 key。配合第 1 项的自增 <code>seq</code>，增量更新才真正生效</td></tr>
+        <tr><td class="num">5</td><td><b>虚拟化</b></td><td><code>ForEach</code> 全量渲染 200 条，无 <code>LazyForEach</code></td><td><code>LazyForEach</code> + <code>IDataSource</code>，<code>cachedCount(10)</code>；行组件 <code>@Reusable</code></td></tr>
+        <tr><td class="num">6</td><td><b>复制与导出</b></td><td>不可选中、无复制、无导出（<code>selectable</code>/<code>pasteboard</code> 零命中）；只能看路径后自己 <code>hdc file recv</code>（而该路径在应用沙箱，<code>hdc</code> 用户读不到）</td><td>长按条目复制原文；顶部「复制全部」走 <code>pasteboard</code>（受长度限制则截断并提示）；「导出」写沙箱 <code>cache</code> 后用系统分享或 <code>hdc file send</code> 到可读目录</td></tr>
+        <tr><td class="num">7</td><td><b>级别过滤下推</b></td><td>级别过滤在 ArkTS 侧做（<code>logCount</code>/<code>visibleLogs</code> 遍历）</td><td>日志级别作为 <code>logSince</code> 的参数传给 native，在采集端就过滤。减少跨语言数据量与 ArkTS 侧计算</td></tr>
+        <tr><td class="num">8</td><td><b>历史可回溯</b></td><td>只保留末 200 条，无「加载更早」入口，也不读轮转文件 <code>client.log.1</code></td><td>增加「加载更早 200 条」按 <code>seq</code> 反向分页；环形缓冲容量从 200 提到 2000（内存代价约 200KB，可接受）</td></tr>
+        <tr><td class="num">9</td><td><b>暂停语义修正</b></td><td>暂停只停 <code>setInterval</code>，但 1000ms 的诊断定时器仍会写 <code>logSize</code> 等 <code>@State</code> 触发重绘</td><td>暂停时同时冻结诊断对日志元信息的写入，避免「暂停了还在动」</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>8.3 预期效果</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th>指标</th><th>当前</th><th>优化后</th></tr></thead>
+      <tbody>
+        <tr><td>新日志可见延迟</td><td class="num">最坏 1.5s</td><td class="num">≤ 300ms</td></tr>
+        <tr><td>单次刷新跨语言数据量</td><td class="num">固定 64KB（不管有没有新日志）</td><td class="num">仅新增行，通常 &lt; 1KB</td></tr>
+        <tr><td>单次重绘过滤开销</td><td class="num">≈9 × 200 次比较</td><td class="num">仅数据变化时 1 次</td></tr>
+        <tr><td>可回溯条数</td><td class="num">200</td><td class="num">2000 + 分页</td></tr>
+        <tr><td>带走日志</td><td class="num">需 hdc（且读不到沙箱）</td><td class="num">复制 / 导出，面板内完成</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>8.4 验收标准</h3>
+  <div class="check">
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>实时性</b>：制造一条日志（点「重新连接」），面板出现该条 ≤ 300ms</div><div class="meas">≤ 300ms</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>增量正确</b>：连续产生 500 条日志，面板无重复、无丢失、顺序正确</div><div class="meas">500/500 无错</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>不拖慢</b>：面板打开并持续产生日志时，帧率不低于关闭面板时的 90%</div><div class="meas">≥ 90%</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>可复制</b>：长按复制单条，粘贴到备忘录内容与原文一致</div><div class="meas">逐字节一致</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>可导出</b>：导出后能用系统文件管理器找到并被其他应用打开</div><div class="meas">可打开</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>可回溯</b>：连续点「加载更早」5 次，能翻到 1000 条以前且顺序不乱</div><div class="meas">5 页无错</div></div>
+    <div class="row"><div class="boxmark"></div><div class="txt"><b>死分支清理</b>：<code>Index.ets</code> 中不可达的 LOG 事件分支已删除或已接通，无僵尸代码</div><div class="meas">静态检查</div></div>
+  </div>
+
+  <h3>8.5 取舍</h3>
+  <ul class="plain">
+    <li><b>环形缓冲占内存</b>：2000 条 × 约 300B ≈ 600KB（含结构化开销）。在 HarmonyOS 上可接受，但需要设上限并在超限时丢最旧。</li>
+    <li><b>不做「实时推送」</b>：虽然技术上可以让 native 每写一条就 <code>ForwardToJs</code>，但日志量大的会话会把 UI 线程压死。<b>轮询 + 增量</b>是更稳的选择，代价是 300ms 而非 0ms 的可见延迟。</li>
+    <li><b>级别过滤下推后，切换级别需要重新拉取</b>：不能只靠 ArkTS 侧过滤历史。取舍是「切换级别时重新请求一次」，换来稳态下的数据量下降。</li>
+    <li><b>不做的事</b>：不做日志上报到远端（涉及隐私与合规）；不做日志搜索的正则支持（当前子串匹配足够）。</li>
+  </ul>
+</section>
+
+<!-- ======================= 排期 ======================= -->
+<section id="schedule">
+  <h2>九、实施排期与迭代纪律</h2>
+  <p class="lead">
+    按既有约定执行：<b>每完成一轮，先说明改动内容与结果，等确认后再进入下一轮；始终保留最近五个版本以便回滚。</b>
+    下面把六个模块拆成 7 个可独立验收的批次，每批次都以「能构建 + 能装机 + 有验收证据」为完成标准。
+  </p>
+
+  <div class="tbl-wrap">
+    <table>
+      <thead>
+        <tr><th style="width:7%">批次</th><th style="width:22%">内容</th><th style="width:24%">为什么放这里</th><th style="width:20%">主要风险</th><th style="width:27%">完成标志</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="num"><b>①</b></td>
+          <td><b>度量基线</b><br>延迟 5 段埋点 + A/V 偏移落库</td>
+          <td>没有基线，后面所有「优化了多少」都无法证实。且埋点本身不改行为，零风险</td>
+          <td>埋点本身可能引入开销，需控制在 &lt;1%</td>
+          <td>能导出一次 10 分钟会话的 P50/P95 分段耗时与 Δ 分布</td>
+        </tr>
+        <tr>
+          <td class="num"><b>②</b></td>
+          <td><b>P0-1 外网分享</b><br>站点模式收敛 + 4 处服务端修复</td>
+          <td>功能缺失优先补；服务端改动与客户端解耦，可独立发布</td>
+          <td><code>SITE_ACCESS_SECRET</code> 变更影响既有部署，需迁移说明</td>
+          <td>跨 3 种网络组合可打开；子路径部署正确；重启不掉线</td>
+        </tr>
+        <tr>
+          <td class="num"><b>③</b></td>
+          <td><b>P0-2 声音同步</b><br>采集时间戳 + SR 打通 + 漂移闭环</td>
+          <td>依赖 ① 的 Δ 度量来判断是否真的变好；与 ② 无耦合</td>
+          <td><code>GetTimestamp</code> 在内录模式下是否可用<b>需实测</b>；Pion SR 行为需验证</td>
+          <td>30 分钟 Δ 不漂移；多人 Δ 之差 ≤ 60ms</td>
+        </tr>
+        <tr>
+          <td class="num"><b>④</b></td>
+          <td><b>P1-3 延迟</b><br>5 处缓冲收窄 + UI 线程解阻塞</td>
+          <td>依赖 ① 的埋点验证收益；依赖 ③ 完成后才能区分「延迟」与「同步」问题</td>
+          <td>通道从 8→2 在弱网下可能顿挫；中继 1000→300ms 需防花屏复发</td>
+          <td>同网 P95 ≤ 200ms；帧率 ≥ 28fps；无花屏</td>
+        </tr>
+        <tr>
+          <td class="num"><b>⑤</b></td>
+          <td><b>P1-4 移动端体验 A</b><br>断点 + 尺寸令牌 + 触控 + 键盘</td>
+          <td>先做「不改变结构」的适配层，风险可控</td>
+          <td>整体重排可能引入布局回归</td>
+          <td>360vp 无溢出；19 个触控点全达 48vp</td>
+        </tr>
+        <tr>
+          <td class="num"><b>⑥</b></td>
+          <td><b>P1-4 移动端体验 B + P2-5 设置</b><br>拆组件 + 定时器按需 + 设置重构</td>
+          <td>两者都动 <code>Index.ets</code> 结构，合并做避免二次返工</td>
+          <td>拆组件是最大一次结构变更，回归面广</td>
+          <td>空闲零重绘；8 个设置项真实生效</td>
+        </tr>
+        <tr>
+          <td class="num"><b>⑦</b></td>
+          <td><b>P2-6 日志</b><br>增量拉取 + 虚拟化 + 复制导出</td>
+          <td>依赖 ⑥ 的组件拆分（日志面板要独立成组件才能改数据源）</td>
+          <td>native 侧环形缓冲需要新增 ABI，<code>seq</code> 语义要稳</td>
+          <td>可见延迟 ≤ 300ms；可复制/导出；500 条无重复丢失</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="call">
+    <p><b>每批次交付物固定为四项：</b>① 改动清单（文件 + 行为变化）；② 验收证据（测试输出 / 实测数据 / 截图）；③ 归档（<code>releases/vX.Y.Z</code>，保留最近 5 版）；④ 未做与未验证项单列。批次之间<b>不并行</b>，确认后再进下一批。</p>
+  </div>
+</section>
+
+<!-- ======================= 风险 ======================= -->
+<section id="risk">
+  <h2>十、风险、取舍与未核实项</h2>
+
+  <h3>10.1 需要实测才能确认的技术前提</h3>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr><th style="width:26%">前提</th><th style="width:12%">确认程度</th><th style="width:62%">说明与退路</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>OH_AudioCapturer_GetTimestamp</code> 在<b>内录（playback capture）模式</b>下可用</td>
+          <td><span class="pill warn">API 存在，模式未验证</span></td>
+          <td>头文件确认 API 自 API 10 起存在，返回 CLOCK_MONOTONIC 纳秒戳（<code>native_audiocapturer.h:279</code>）。但内录是 API 26 的新模式，是否支持该查询需真机验证。<b>退路</b>：若不可用，改用回调到达时刻（<code>steady_clock::now()</code>）作为近似采集时刻，精度损失约一次调度延迟（典型 &lt;5ms），对 40ms 容限仍足够</td>
+        </tr>
+        <tr>
+          <td><code>OH_VideoEncoder_SetParameter</code> 能<b>运行时改码率</b></td>
+          <td><span class="pill warn">API 存在，生效未验证</span></td>
+          <td>API 自 API 9 起存在（<code>native_avcodec_videoencoder.h:407</code>），文档明确「只能在 encoder started 后调用」。当前代码注释说「OH_AVScreenCapture 不暴露实时码率」，但那是针对 ScreenCapture 而非我们直接使用的 VideoEncoder。<b>退路</b>：若改码率无效，设置项降级为「重启生效」，并在 UI 注明</td>
+        </tr>
+        <tr>
+          <td>Pion 关闭 <code>DisableSenderReportPassThrough</code> 后<b>使用我们写入的 correlation</b></td>
+          <td><span class="pill warn">需验证</span></td>
+          <td>视频侧已验证该路径有效。音频侧需确认 Pion 的音频 track 不覆盖 correlation。<b>退路</b>：自建 SR 生成器（工作量约 +1 天）</td>
+        </tr>
+        <tr>
+          <td>站点模式在鸿蒙 ArkWeb 中<b>可正常使用 WebRTC</b></td>
+          <td><span class="pill ok">当前已在用</span></td>
+          <td>现有 <code>site</code> 通道已可用（<code>Index.ets:322</code> 读 <code>site</code> 并传给 <code>PiikBridge.start</code>），本次只是把它提升为外网分享主路径，不引入新能力</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>10.2 本方案明确不做的事</h3>
+  <ul class="plain">
+    <li><b>不移植 cloudflared 到鸿蒙</b>（理由见 3.2），因此鸿蒙端不提供「零配置公网分享」。</li>
+    <li><b>不实现 TURN</b>：项目已显式移除（<code>server/config/config.go:41</code>），重新引入等于推翻既有架构决策。</li>
+    <li><b>不做多路混流 / 多方会议</b>：当前拓扑是「一分享多观看」，不存在多人同时说话的对齐需求。</li>
+    <li><b>不改编码器输入方式</b>（不做 surface 输入）：会牵动刚修好的 stride 对齐逻辑，与花屏问题直接相关，不值得冒险。</li>
+    <li><b>不做深浅色主题自动切换</b>：属于新功能而非优化项。</li>
+    <li><b>不做日志远端上报</b>：涉及隐私与合规，需单独评估。</li>
+  </ul>
+
+  <h3>10.3 全局取舍</h3>
+  <div class="grid2">
+    <div class="box">
+      <div class="hd">延迟 vs 平滑</div>
+      <ul>
+        <li>通道从 8 帧降到 2 帧，弱网下更易顿挫</li>
+        <li>选择：屏幕共享场景延迟优先</li>
+      </ul>
+    </div>
+    <div class="box">
+      <div class="hd">同步 vs 音质</div>
+      <ul>
+        <li>漂移补偿用丢/补一帧而非重采样</li>
+        <li>选择：避免重采样的音质损失与 CPU 开销</li>
+      </ul>
+    </div>
+    <div class="box">
+      <div class="hd">可维护性 vs 改动便利</div>
+      <ul>
+        <li>2,636 行拆成 5 个组件</li>
+        <li>选择：单次改动跨文件，但脱离「单文件编辑极限」</li>
+      </ul>
+    </div>
+    <div class="box">
+      <div class="hd">零配置 vs 可达性</div>
+      <ul>
+        <li>放弃 Quick Tunnel，改用站点模式</li>
+        <li>选择：需要用户准备服务器，但链接稳定可用</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>10.4 回滚策略</h3>
+  <ul class="plain">
+    <li>每个批次完成后用 <code>releases/snapshot.sh</code> 归档，保留最近 5 个版本（当前已有 v2.6.47 / 48 / 51）。</li>
+    <li>批次 ③（声音同步）与 ④（延迟）涉及 C++ 与 Go 两侧，<b>归档时必须同时含 HAP 与 <code>libpiikcore.so</code> 源码快照</b>，避免只能回滚一半。</li>
+    <li>批次 ⑥（拆组件）是结构变更，若出现大面积布局回归，回滚到 ⑤ 的版本即可恢复单文件结构，不影响功能。</li>
+    <li>服务端改动（批次 ②）与客户端解耦，可独立回滚；<code>SITE_ACCESS_SECRET</code> 未配置时仍回退到随机密钥，保持向后兼容。</li>
+  </ul>
+</section>
+
+<footer>
+  <p><b>Piik 优化方案 v1</b> · 编制于 2026-11-17 · 基线 2.6.51</p>
+  <p>本文所有「现状」论断均标注了代码位置，可逐一核对。所有「预期效果」中的数值区间均为基于代码常量的推算，<b>非实测</b>；实测数据将在批次 ① 完成后回填。标注为「未验证」的技术前提必须在对应批次开始前先行验证，验证失败时按各条给出的退路执行。</p>
+</footer>
+
+</div>
+</body>
+</html>
