@@ -1,0 +1,23 @@
+# Normalise line endings so the tree behaves the same on Windows, macOS and
+# HarmonyOS. Source files are text; anything the build generates is binary.
+* text=auto eol=lf
+
+*.ets   text eol=lf
+*.ts    text eol=lf
+*.tsx   text eol=lf
+*.go    text eol=lf
+*.cpp   text eol=lf
+*.h     text eol=lf
+*.json5 text eol=lf
+*.sh    text eol=lf
+
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.webp  binary
+*.woff2 binary
+*.ttf   binary
+*.m4a   binary
+*.webm  binary
+*.so    binary
+*.hap   binary
